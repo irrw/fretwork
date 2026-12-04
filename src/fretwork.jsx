@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X } from "lucide-react";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
+import { computeDoubleStops, buildChords, CHORD_PRESET } from "./doubleStops";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
 
 // ---------- Music data ----------
@@ -120,6 +121,10 @@ const THEMES = {
     text: "#EDE6D6",
     band: "rgba(201,151,59,0.20)", // stronger than light's 0.12: faint tints vanish on near-black screens
     dsLine: "#8C8FC7",
+    // Double-stop chord colors. I is always the brass root color (the key root
+    // and the I chord's root are the same note). IV and V are a cool blue and a
+    // magenta, kept clear of brass, coral and the teal note borders.
+    chord: { I: "#C9973B", IV: "#6FA3E0", V: "#D07AB8", V7: "#D07AB8", ii: "#A9B85A", vi: "#A68BE0" },
     glow: "rgba(201,151,59,0.45)",
   },
   light: {
@@ -138,6 +143,7 @@ const THEMES = {
     text: "#2A2318",
     band: "rgba(180,118,31,0.12)",
     dsLine: "#5C5FA0",
+    chord: { I: "#B4761F", IV: "#2F6DB5", V: "#A83F86", V7: "#A83F86", ii: "#6E7F22", vi: "#6A4FB0" },
     glow: "rgba(180,118,31,0.35)",
   },
 };
@@ -185,7 +191,9 @@ export default function Fretwork() {
   const [hasUsedBox, setHasUsedBox] = useState(false);
   const [hasSetBoxWidth, setHasSetBoxWidth] = useState(false);
   const [selectedStrings, setSelectedStrings] = useState([]); // string indices highlighted via the open-string row
-  const [dsMode, setDsMode] = useState(savedPrefs.dsMode ?? "off"); // off | third | sixth
+  const [dsMode, setDsMode] = useState(savedPrefs.dsMode ?? "off"); // off | third | sixth | both
+  const [dsChords, setDsChords] = useState(savedPrefs.dsChords ?? []); // selected chord chips, e.g. ["I", "IV", "V"]
+  const [dsMarking, setDsMarking] = useState(savedPrefs.dsMarking ?? "bar"); // bar | capsule (Experimental)
   const [hiddenScales, setHiddenScales] = useState(
     savedPrefs.hiddenScales ?? Object.keys(SCALES).filter((s) => !DEFAULT_VISIBLE_SCALES.includes(s))
   );
@@ -262,6 +270,8 @@ export default function Fretwork() {
           theme,
           hiddenScales,
           dsMode,
+          dsChords,
+          dsMarking,
           dontShowFretTip,
           loop: { on: loop.on, settings: loop.settings }, // never resumes playing on load
         })
@@ -269,7 +279,7 @@ export default function Fretwork() {
     } catch {
       // ignore — e.g. running inside the Claude artifact sandbox
     }
-  }, [instrumentKey, tuningName, root, scaleName, labelMode, theme, hiddenScales, dsMode, dontShowFretTip, loop.on, loop.settings]);
+  }, [instrumentKey, tuningName, root, scaleName, labelMode, theme, hiddenScales, dsMode, dsChords, dsMarking, dontShowFretTip, loop.on, loop.settings]);
 
   // Scale the fretboard up to fill available vertical space on tall (desktop) viewports.
   // Floored at 1x so phones keep their scroll-based layout, except when the neck is
@@ -332,52 +342,61 @@ export default function Fretwork() {
     return 0.3;
   };
 
-  // Diatonic double-stop pairs: adjacent-string note pairs a 3rd or 6th apart,
-  // scoped to the focus area (active box rows × selected strings) so the overlay
-  // doesn't clutter the whole neck. With no box and no selected strings: none.
+  // Double stops (see src/doubleStops.js): 3rd/6th pairs scoped to the focus
+  // area (active box rows × selected strings) so the overlay doesn't clutter
+  // the whole neck. With no box and no selected strings: none. A pair only
+  // needs one note inside the box; its partner may reach past the edge.
+  // Chord chips exist only for seven-note scales (chords are built from the
+  // scale's own notes).
+  const dsChordList = useMemo(() => buildChords(rootIdx, scale.intervals), [rootIdx, scale]);
+  const activeChords = dsChordList.filter((ch) => dsChords.includes(ch.id));
   const doubleStopPairs = useMemo(() => {
-    if (dsMode === "off" || (activeBox === null && selectedStrings.length === 0)) return [];
-    const offsets = dsMode === "third" ? [4, 3] : [9, 8];
-    const rangeStart = activeBox ? activeBox.start : 1;
-    const rangeEnd = activeBox ? Math.min(instrument.frets, activeBox.end) : instrument.frets;
-    const pairs = [];
-    for (let i = 0; i < strings.length - 1; i++) {
-      if (selectedStrings.length > 0 && !(selectedStrings.includes(i) && selectedStrings.includes(i + 1))) continue;
-      // Skip pairs with a short drone string (banjo's 5th): it's a drone, not a
-      // double-stop partner, and it doesn't exist below its start fret anyway.
-      if (strings[i].startFret > 0 || strings[i + 1].startFret > 0) continue;
-      const openA = strings[i].note;
-      const openB = strings[i + 1].note;
-      for (let f = rangeStart; f <= rangeEnd; f++) {
-        const pitchA = NOTES.indexOf(noteAt(openA, f));
-        if (!inScaleMap.has(pitchA)) continue;
-        let targetPitch = null;
-        for (const off of offsets) {
-          const cand = (pitchA + off) % 12;
-          if (inScaleMap.has(cand)) {
-            targetPitch = cand;
-            break;
-          }
-        }
-        if (targetPitch === null) continue;
-        const targetNote = NOTES[targetPitch];
-        for (const delta of [0, 1, -1, 2, -2, 3, -3]) {
-          const f2 = f + delta;
-          if (f2 < (rangeStart === 0 ? 0 : 1) || f2 > instrument.frets) continue;
-          if (noteAt(openB, f2) === targetNote) {
-            pairs.push({ sIdx: i, fret: f, fret2: f2 });
-            break;
-          }
-        }
-      }
-    }
-    return pairs;
-  }, [activeBox, selectedStrings, dsMode, strings, inScaleMap, instrument.frets]);
+    if (activeBox === null && selectedStrings.length === 0) return [];
+    return computeDoubleStops({
+      strings,
+      frets: instrument.frets,
+      rootIdx,
+      intervals: scale.intervals,
+      mode: dsMode,
+      instrumentKey,
+      range: activeBox ? { start: activeBox.start, end: Math.min(instrument.frets, activeBox.end) } : { start: 1, end: instrument.frets },
+      selectedStrings,
+      chordIds: activeChords.map((ch) => ch.id),
+    });
+  }, [activeBox, selectedStrings, dsMode, strings, rootIdx, scale, instrument.frets, instrumentKey, dsChords, dsChordList]);
 
+  // With chords picked, pairs outside them dim (like out-of-box notes) and the
+  // rest take their chord's color. With none picked, every pair is drawn alike.
+  const pairStyle = (p) => {
+    if (activeChords.length === 0) return { color: c.dsLine, dim: false };
+    if (p.chords.length === 0) return { color: c.dsLine, dim: true };
+    return { color: c.chord[p.chords[0].id], dim: false };
+  };
+
+  // One chord picked: notes show their role in it. The chord's root takes the
+  // chord color, its 3rd gets a ring in that color, its 5th stays plain, so the
+  // pair type reads from the notes without badges. The key root stays brass.
+  const singleChord = dsMode !== "off" && activeChords.length === 1 ? activeChords[0] : null;
+  const chordRole = (note) => {
+    if (!singleChord) return null;
+    const role = singleChord.roleOf.get(NOTES.indexOf(note));
+    return role ? { role, color: c.chord[singleChord.id] } : null;
+  };
+
+  // Both ends of a drawn (non-dimmed) double stop stay at full strength.
   const doubleStopNotes = useMemo(
-    () => new Set(doubleStopPairs.flatMap((p) => [`${p.sIdx}:${p.fret}`, `${p.sIdx + 1}:${p.fret2}`])),
-    [doubleStopPairs]
+    () =>
+      new Set(
+        doubleStopPairs
+          .filter((p) => activeChords.length === 0 || p.chords.length > 0)
+          .flatMap((p) => [`${p.a.s}:${p.a.f}`, `${p.b.s}:${p.b.f}`])
+      ),
+    [doubleStopPairs, dsChords]
   );
+
+  const toggleChord = (id) =>
+    setDsChords((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const isPreset = dsChords.length === CHORD_PRESET.length && CHORD_PRESET.every((id) => dsChords.includes(id));
 
   const dismissFretTip = () => {
     setFretTipDismissed(true);
@@ -398,7 +417,7 @@ export default function Fretwork() {
     restoreScale(name);
     setScaleEditMode(true);
   };
-  const dsDisplay = { off: "Off", third: "3rds", sixth: "6ths" };
+  const dsDisplay = { off: "Off", third: "3rds", sixth: "6ths", both: "Both" };
 
   const gridW = strings.length * COL_W;
 
@@ -627,31 +646,20 @@ export default function Fretwork() {
                 height={totalH}
                 style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none" }}
               >
-                {doubleStopPairs.map((p, idx) => {
-                  const x1 = p.sIdx * COL_W + COL_W / 2;
-                  const y1 = rowCenter(p.fret);
-                  const x2 = (p.sIdx + 1) * COL_W + COL_W / 2;
-                  const y2 = rowCenter(p.fret2);
-                  const dx = x2 - x1;
-                  const dy = y2 - y1;
-                  const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-                  const r = 15;
-                  const ux = dx / dist;
-                  const uy = dy / dist;
-                  return (
-                    <line
-                      key={idx}
-                      x1={x1 + ux * r}
-                      y1={y1 + uy * r}
-                      x2={x2 - ux * r}
-                      y2={y2 - uy * r}
-                      stroke={c.dsLine}
-                      strokeWidth={2}
-                      strokeLinecap="round"
-                      opacity={0.65}
+                {/* dimmed pairs first, so chord pairs draw on top of them */}
+                {[...doubleStopPairs]
+                  .sort((p, q) => pairStyle(q).dim - pairStyle(p).dim)
+                  .map((p) => (
+                    <DoubleStopMark
+                      key={`${p.kind}-${p.key}`}
+                      marking={dsMarking}
+                      x1={p.a.s * COL_W + COL_W / 2}
+                      y1={rowCenter(p.a.f)}
+                      x2={p.b.s * COL_W + COL_W / 2}
+                      y2={rowCenter(p.b.f)}
+                      {...pairStyle(p)}
                     />
-                  );
-                })}
+                  ))}
               </svg>
             )}
 
@@ -726,6 +734,7 @@ export default function Fretwork() {
                         labelMode={labelMode}
                         scale={scale}
                         isRoot={NOTES.indexOf(note) === rootIdx}
+                        chordRole={chordRole(note)}
                         colors={c}
                         activeBox={activeBox}
                         instrumentKey={instrumentKey}
@@ -820,6 +829,7 @@ export default function Fretwork() {
                             labelMode={labelMode}
                             scale={scale}
                             isRoot={NOTES.indexOf(note) === rootIdx}
+                            chordRole={chordRole(note)}
                             colors={c}
                             activeBox={activeBox}
                             instrumentKey={instrumentKey}
@@ -1172,13 +1182,47 @@ export default function Fretwork() {
               >
                 DOUBLE STOPS
               </div>
-              <div style={{ display: "flex", gap: 8 }}>
-                {["off", "third", "sixth"].map((m) => (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {["off", "third", "sixth", "both"].map((m) => (
                   <button key={m} onClick={() => setDsMode(m)} style={pillStyle(m === dsMode, c)}>
                     {dsDisplay[m]}
                   </button>
                 ))}
               </div>
+              {dsMode !== "off" && dsChordList.length > 0 && (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                  <button
+                    onClick={() => setDsChords(isPreset ? [] : CHORD_PRESET)}
+                    aria-pressed={isPreset}
+                    style={pillStyle(isPreset, c)}
+                  >
+                    {CHORD_PRESET.map((id) => dsChordList.find((ch) => ch.id === id).label).join(" ")}
+                  </button>
+                  {dsChordList.map((ch) => {
+                    const on = dsChords.includes(ch.id);
+                    const col = c.chord[ch.id];
+                    return (
+                      <button
+                        key={ch.id}
+                        onClick={() => toggleChord(ch.id)}
+                        aria-pressed={on}
+                        aria-label={`${ch.label} chord`}
+                        style={{
+                          ...pillStyle(false, c),
+                          minWidth: 44,
+                          fontFamily: "'IBM Plex Mono', monospace",
+                          border: `1px solid ${on ? col : c.panelEdge}`,
+                          background: on ? col : "transparent",
+                          color: on ? c.rootText : c.text,
+                          fontWeight: on ? 700 : 500,
+                        }}
+                      >
+                        {ch.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               <div
                 style={{
@@ -1220,6 +1264,14 @@ export default function Fretwork() {
                 <Fingerprint size={14} />
                 Finger position labels (beta)
               </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                <span style={{ fontSize: 13, color: c.muted }}>Double-stop mark</span>
+                {["bar", "capsule"].map((m) => (
+                  <button key={m} onClick={() => setDsMarking(m)} style={pillStyle(m === dsMarking, c)}>
+                    {m === "bar" ? "Bar" : "Capsule"}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -1413,7 +1465,52 @@ function fingerLabel(note, fret, activeBox, inScaleMap, instrumentKey) {
   return offset <= 3 ? String(offset + 1) : "–";
 }
 
-function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, colors, activeBox, instrumentKey, opacity = 1, playing = false }) {
+// How a double stop is marked. Swappable because bar vs capsule hasn't been
+// tested with players yet (see the spec's "Relationship marking").
+// - bar: a thick bar from note center to note center; the note tokens cover its
+//   ends, so it reads as one rigid object rather than an arrow.
+// - capsule: a tinted rounded band around both notes.
+function DoubleStopMark({ marking, x1, y1, x2, y2, color, dim }) {
+  const opacity = dim ? 0.18 : 0.9;
+  if (marking === "capsule") {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+    const r = 18;
+    return (
+      <rect
+        x={-len / 2 - r}
+        y={-r}
+        width={len + 2 * r}
+        height={2 * r}
+        rx={r}
+        transform={`translate(${(x1 + x2) / 2} ${(y1 + y2) / 2}) rotate(${angle})`}
+        fill={color}
+        fillOpacity={dim ? 0.06 : 0.22}
+        stroke={color}
+        strokeOpacity={opacity}
+        strokeWidth={1.5}
+      />
+    );
+  }
+  // A pair that skips a string (guitar 6ths) bows outward, so it doesn't run
+  // straight through the note on the string in between and read as a chain.
+  if (Math.abs(x2 - x1) > COL_W * 1.5) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const bow = 22;
+    const cx = (x1 + x2) / 2 + (dy / len) * bow;
+    const cy = (y1 + y2) / 2 - (dx / len) * bow;
+    return (
+      <path d={`M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`} fill="none" stroke={color} strokeWidth={7} strokeLinecap="round" opacity={opacity} />
+    );
+  }
+  return <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={7} strokeLinecap="round" opacity={opacity} />;
+}
+
+function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, colors, activeBox, instrumentKey, chordRole = null, opacity = 1, playing = false }) {
   // The note the scale loop is sounding right now pops and glows, even if faded.
   const fade = playing
     ? { opacity: 1, transform: "scale(1.3)", boxShadow: `0 0 0 3px ${colors.root}, 0 0 16px 4px ${colors.glow}`, transition: "transform 0.05s ease" }
@@ -1446,6 +1543,10 @@ function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, co
     );
   }
 
+  // Single-chord double stops: chord root filled, chord 3rd ringed (see chordRole).
+  const filled = isRoot || chordRole?.role === "R";
+  const ringed = !isRoot && chordRole?.role === "3";
+
   let label = note;
   if (labelMode === "degree") {
     label = scale.degrees[degreeIdx];
@@ -1464,10 +1565,10 @@ function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, co
         justifyContent: "center",
         fontFamily: "'IBM Plex Mono', monospace",
         fontSize: 11,
-        fontWeight: isRoot ? 700 : 500, // bold so the label reads against the brass fill
-        background: isRoot ? colors.root : colors.bg,
-        color: isRoot ? colors.rootText : colors.toneText,
-        border: isRoot ? "none" : `1.5px solid ${colors.toneBorder}`,
+        fontWeight: filled ? 700 : 500, // bold so the label reads against the fill
+        background: isRoot ? colors.root : filled ? chordRole.color : colors.bg,
+        color: filled ? colors.rootText : colors.toneText,
+        border: filled ? "none" : ringed ? `3px solid ${chordRole.color}` : `1.5px solid ${colors.toneBorder}`,
         ...fade,
       }}
     >
