@@ -6,13 +6,13 @@ A mobile-first scale and fingering visualizer for mandolin, guitar, ukulele, and
 
 - Clean, minimal UI focused on the fretboard itself
 - Four instruments with common tunings each, including 5-string banjo with its short 5th (drone) string
-- Responsive fretboard scaling (fills available vertical space on tall/desktop viewports; unchanged on mobile)
+- Responsive fretboard scaling (fills available vertical space on tall/desktop viewports, and shrinks to fit narrow windows such as iPad Split View)
 - Customizable scale list (hide/show modes, preview unavailable scales)
-- Box position selection (two-tap anchoring for full width control)
+- Box position selection (two-tap anchoring for full width control; a fret-0 button lets a box include the open strings)
 - Highlight by string (tap a string's open note to focus it, alone or intersected with a box)
 - Notes outside the focused box/strings fade so the focus area stands out
 - Diatonic double-stop overlay (thirds and sixths) within the focus area
-- Label modes: note names, scale degrees, and finger positions (beta)
+- Label modes: note names and intervals (scale degrees), plus an experimental finger-position mode
 - Dark and light themes
 - Two-step onboarding tooltip for box selection (with "don't show this again")
 - Persistent settings (localStorage)
@@ -26,6 +26,8 @@ npm run dev
 ```
 
 Then open http://localhost:5173/ in your browser (Vite's default port).
+
+There's no automated test suite; `npm run build` is the correctness check CI runs on every PR.
 
 ## Building for production
 
