@@ -343,15 +343,15 @@ export default function Fretwork() {
   };
 
   // Double stops (see src/doubleStops.js): 3rd/6th pairs scoped to the focus
-  // area (active box rows × selected strings) so the overlay doesn't clutter
-  // the whole neck. With no box and no selected strings: none. A pair only
-  // needs one note inside the box; its partner may reach past the edge.
+  // area (active box rows × selected strings). With no box, the whole neck
+  // counts as selected, open strings included, the same as a 0–15 box; the
+  // chord chips are what cut the clutter. A pair only needs one note inside
+  // the box; its partner may reach past the edge.
   // Chord chips exist only for seven-note scales (chords are built from the
   // scale's own notes).
   const dsChordList = useMemo(() => buildChords(rootIdx, scale.intervals), [rootIdx, scale]);
   const activeChords = dsChordList.filter((ch) => dsChords.includes(ch.id));
   const doubleStopPairs = useMemo(() => {
-    if (activeBox === null && selectedStrings.length === 0) return [];
     return computeDoubleStops({
       strings,
       frets: instrument.frets,
@@ -359,7 +359,7 @@ export default function Fretwork() {
       intervals: scale.intervals,
       mode: dsMode,
       instrumentKey,
-      range: activeBox ? { start: activeBox.start, end: Math.min(instrument.frets, activeBox.end) } : { start: 1, end: instrument.frets },
+      range: activeBox ? { start: activeBox.start, end: Math.min(instrument.frets, activeBox.end) } : { start: 0, end: instrument.frets },
       selectedStrings,
       chordIds: activeChords.map((ch) => ch.id),
     });
