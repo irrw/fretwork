@@ -3,7 +3,7 @@ name: run-fretwork
 description: Build, run, and drive fretwork (the mobile-first scale/fingering visualizer). Use when asked to start fretwork, run its dev server, take a screenshot of its UI, or verify a UI change actually renders.
 ---
 
-Fretwork is a Vite + React single-page app with no test suite — verification means starting the dev server and driving a real headless Chromium against it. This environment has no `chromium-cli` installed, so the driver is a small custom Playwright REPL: `.claude/skills/run-fretwork/driver.mjs`.
+Fretwork is a Vite + React single-page app with only a small unit-test suite (`npm test`, pure logic such as `src/doubleStops.js`) — UI verification means starting the dev server and driving a real headless Chromium against it. This environment has no `chromium-cli` installed, so the driver is a small custom Playwright REPL: `.claude/skills/run-fretwork/driver.mjs`.
 
 All paths below are relative to the repo root.
 
@@ -106,9 +106,10 @@ npm run dev   # opens on http://localhost:5173/, Ctrl-C to stop
 
 ## Test
 
-No automated test suite exists for this project. `npm run build` is the closest thing to a correctness check (fails on JSX/import errors); run it after larger changes:
+`npm test` runs the unit tests (Node's built-in `node --test`; pure logic only, no UI). `npm run build` is the other correctness check (fails on JSX/import errors); run both after larger changes:
 
 ```bash
+npm test
 npm run build
 ```
 

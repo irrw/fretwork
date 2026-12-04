@@ -28,7 +28,7 @@ npm run dev
 
 Then open http://localhost:5173/ in your browser (Vite's default port).
 
-There's no automated test suite; `npm run build` is the correctness check CI runs on every PR.
+`npm test` runs the unit tests (Node's built-in runner, currently covering the double-stop logic in `src/doubleStops.js`). CI runs `npm test` and `npm run build` on every PR.
 
 ## Building for production
 
