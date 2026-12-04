@@ -19,16 +19,16 @@ The ranked view of everything open below. Details for each item live in **Follow
 
 1. **Check the narrow-window fit on a real iPad** (#27): whether the installed app can join Split View, whether Picture in Picture covers the need, and how a landscape Split View pane behaves. See **Narrow windows / tablet side-by-side**.
 2. **Light-mode root contrast**: look at the bold root (#23) on a phone and decide whether light mode's brass/text colors need to change. See **Root token readability**.
+3. **Scale loop, as an Experimental feature** (decided Dec 2026, in progress): play the current scale's notes on a loop, behind a toggle in the ••• sheet's EXPERIMENTAL section like finger position. Low risk because it's opt-in. See **Scale loop / practice mode**.
 
 **Next** (designed or close to it, helps the primary user):
 
-3. **Neck length past 15 frets**: per-instrument fret-count research, then a pagination design. Also unblocks banjo's 22-fret neck.
-4. **First-run instrument picker**: replaces the mandolin-for-everyone default now that there are four instruments.
-5. **Custom tunings**: settle the octave question below first, so tunings aren't stored as letters only and then migrated.
+4. **Neck length past 15 frets**: per-instrument fret-count research, then a pagination design. Also unblocks banjo's 22-fret neck.
+5. **First-run instrument picker**: replaces the mandolin-for-everyone default now that there are four instruments.
+6. **Custom tunings**: build on whatever octave model the scale loop settles, so tunings aren't stored as letters only and then migrated.
 
 **Later** (ideas that need a design pass, or wait on usage):
 
-- **Scale loop / practice mode**: the app's first sound; asked for by one guitarist, needs the octave data model.
 - **Interval-relationship coloring** and **double-stop chord labels**.
 - **Key/scale note-equivalence dial**.
 - **Finger-position research** for banjo (and a second check for the others).
@@ -37,7 +37,7 @@ The ranked view of everything open below. Details for each item live in **Follow
 **Decisions to settle** (they shape items above):
 
 - **Portrait lock vs. landscape Split View.** The manifest locks portrait, but a short, wide Split View pane on an iPad is now a real use case. Decide whether landscape becomes supported or stays tolerated.
-- **Octaves in the tuning data.** The scale loop needs a real pitch per open string; custom tunings assume letters are enough. Decide once, before building either.
+- **Octaves in the tuning data.** The scale loop needs a real pitch per open string, so it will settle this first; custom tunings assume letters are enough and should follow the loop's model.
 - **Branch protection on `main`**: still marked as a trial (see CI/CD plan). Keep it or drop it.
 - **Where the key/scale dial prototype lives**: it isn't on any branch in the repo. Record its location, or note that it's gone.
 
@@ -150,9 +150,9 @@ Captured so they don't get lost. None of these are committed to; each needs a de
   - **Order with onboarding.** The "tap a fret to start a box" tooltip should appear after the picker, not on top of it.
   - **Instrument list growth.** Four buttons fit a phone screen comfortably; if 4-string banjos or other instruments are added, the page needs a layout that still fits without scrolling.
 
-- **Scale loop / practice mode (idea, requested by a guitar player; prototyped)**: a mode that plays the notes of the current scale over and over at a tempo the player sets, so they can play along and step the speed up as they get comfortable. This came from a real guitarist, not the primary (mandolin) user, and wasn't on the roadmap. It would be the app's first sound, so it's a bigger step than the other ideas here.
+- **Scale loop / practice mode (shipping as Experimental; requested by a guitar player; prototyped)**: a mode that plays the notes of the current scale over and over at a tempo the player sets, so they can play along and step the speed up as they get comfortable. This came from a real guitarist, not the primary (mandolin) user, and wasn't on the roadmap. It would be the app's first sound, so it's a bigger step than the other ideas here.
 
-  **Prototype and interview (Nov 2026).** A throwaway prototype was built for a follow-up conversation with him and shared as a Vercel preview of branch `ccr-c0fb621c-lirbnh` (never to be merged; the code lives there as reference). It walked the fret box at a set tempo, with BPM −/+, tap tempo, time signature, notes per beat, direction, click, count-in, a speed trainer, a synthesized pluck, and tap-a-note-to-hear-it. What he said: walking the notes in the box is what he wanted, but the bigger need was using Fretwork *side by side with another reference, such as a video*, on his iPad. The tools he uses for that are Slow Downer and Music Looper (the project's users also know Strum Machine and Amazing Slow Downer). Building video or audio-file playback into Fretwork is out of scope; working well next to those apps is in scope (see **Narrow windows / tablet side-by-side** below). The loop itself stays an idea, not a commitment. Things to resolve before building it:
+  **Prototype and interview (Nov 2026).** A throwaway prototype was built for a follow-up conversation with him and shared as a Vercel preview of branch `ccr-c0fb621c-lirbnh` (never to be merged; the code lives there as reference). It walked the fret box at a set tempo, with BPM −/+, tap tempo, time signature, notes per beat, direction, click, count-in, a speed trainer, a synthesized pluck, and tap-a-note-to-hear-it. What he said: walking the notes in the box is what he wanted, but the bigger need was using Fretwork *side by side with another reference, such as a video*, on his iPad. The tools he uses for that are Slow Downer and Music Looper (the project's users also know Strum Machine and Amazing Slow Downer). Building video or audio-file playback into Fretwork is out of scope; working well next to those apps is in scope (see **Narrow windows / tablet side-by-side** below). After the interview the loop stayed an idea; in Dec 2026 iván decided to ship it as an opt-in Experimental feature (low risk, since it's off unless turned on), with no YouTube or video-player integration. Things to resolve while building it:
   - **Which notes, in what order.** Simplest: one octave from the root, up then down. More useful on a fretboard, and what he asked for: walk the actual positions in the current focus area (the fret box and/or selected strings), low string to high, low fret to high, so the loop matches the shape the player is practicing. A box often doesn't hold every scale note (a mandolin box at frets 5–8 in C major has no E4 or F4; a 0–4 box has no C4), so the loop has gaps unless it borrows notes from outside the box. Unresolved which is wanted. The second needs a rule for notes that appear twice in a box (same pitch on two strings): play each pitch once, on the lower string, the way a player would. With no box or strings selected, fall back to the one-octave version, or ask for a box first.
   - **Direction.** Up, down, or up-and-down (without repeating the top and bottom notes, so the loop doesn't stutter).
   - **Tempo.** BPM stepper (− / +) with a sensible range (around 40–240), plus tap tempo. Also notes per beat (quarters, 8ths, triplets, 16ths), since a guitarist working on speed usually thinks "16ths at 90" rather than "360 BPM". Optional speed trainer: raise the BPM by a few every N loops. A click on the beat, with a count-in, so the player knows where "1" is.
