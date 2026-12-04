@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler } from "lucide-react";
+import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X } from "lucide-react";
+import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
 
 // ---------- Music data ----------
@@ -42,6 +43,10 @@ const INSTRUMENTS = {
       "Open D": ["D", "A", "D", "F#", "A", "D"],
       "DADGAD": ["D", "A", "D", "G", "A", "D"],
     },
+    // Octave of each open string, low -> high, so the scale loop can sound real
+    // pitches (tunings themselves are pitch classes only). Per tuning; "default"
+    // covers any tuning not listed.
+    octaves: { default: [2, 2, 3, 3, 3, 4] }, // E2 A2 D3 G3 B3 E4 (all five tunings)
   },
   mandolin: {
     label: "Mandolin",
@@ -51,6 +56,7 @@ const INSTRUMENTS = {
       "Standard (GDAE)": ["G", "D", "A", "E"],
       "Cross (AEAE)": ["A", "E", "A", "E"],
     },
+    octaves: { default: [3, 4, 4, 5] }, // G3 D4 A4 E5 / A3 E4 A4 E5
   },
   ukulele: {
     label: "Ukulele",
@@ -60,6 +66,8 @@ const INSTRUMENTS = {
       "Standard (GCEA)": ["G", "C", "E", "A"],
       "Baritone (DGBE)": ["D", "G", "B", "E"],
     },
+    // Standard is re-entrant (G4 C4 E4 A4): left-to-right isn't low-to-high pitch.
+    octaves: { default: [4, 4, 4, 4], "Baritone (DGBE)": [3, 3, 3, 4] },
   },
   banjo: {
     label: "Banjo",
@@ -75,6 +83,12 @@ const INSTRUMENTS = {
       "Sawmill (gDGCD)": [{ note: "G", startFret: 5 }, "D", "G", "C", "D"],
       "Open D (f#DF#AD)": [{ note: "F#", startFret: 5 }, "D", "F#", "A", "D"],
       "Drop C (gCGBD)": [{ note: "G", startFret: 5 }, "C", "G", "B", "D"],
+    },
+    // The 5th string's octave is that of its own open note (g4, sounding at fret 5).
+    octaves: {
+      default: [4, 3, 3, 3, 4], // g4 D3 G3 B3 D4
+      "Double C (gCGCD)": [4, 3, 3, 4, 4],
+      "Sawmill (gDGCD)": [4, 3, 3, 4, 4],
     },
   },
 };
@@ -164,7 +178,7 @@ export default function Fretwork() {
   const [root, setRoot] = useState(savedPrefs.root ?? "C");
   const [scaleName, setScaleName] = useState(savedPrefs.scaleName ?? "Major");
   const [labelMode, setLabelMode] = useState(savedPrefs.labelMode ?? "note"); // note | degree | finger
-  const [panel, setPanel] = useState(null); // null | "key" | "more" | "labels"
+  const [panel, setPanel] = useState(null); // null | "key" | "more" | "labels" | "loop"
   const [theme, setTheme] = useState(savedPrefs.theme ?? "dark");
   const [selectionStart, setSelectionStart] = useState(null); // anchor fret while sizing
   const [activeBox, setActiveBox] = useState(null); // { start, end } or null
@@ -185,15 +199,31 @@ export default function Fretwork() {
   const c = THEMES[theme];
   const instrument = INSTRUMENTS[instrumentKey];
   const tuningNames = Object.keys(instrument.tunings);
-  const strings = useMemo(
-    () =>
-      (instrument.tunings[tuningName] || instrument.tunings[tuningNames[0]]).map((st) =>
-        typeof st === "string" ? { note: st, startFret: 0 } : st
-      ),
-    [instrument, tuningName]
-  );
+  const strings = useMemo(() => {
+    const name = instrument.tunings[tuningName] ? tuningName : tuningNames[0];
+    const octaves = instrument.octaves[name] || instrument.octaves.default;
+    return instrument.tunings[name].map((st, i) => ({
+      ...(typeof st === "string" ? { note: st, startFret: 0 } : st),
+      octave: octaves[i],
+    }));
+  }, [instrument, tuningName]);
   const scale = SCALES[scaleName];
   const rootIdx = NOTES.indexOf(root);
+
+  const inScaleMap = useMemo(() => {
+    const map = new Map();
+    scale.intervals.forEach((iv, i) => map.set((rootIdx + iv) % 12, i));
+    return map;
+  }, [scale, rootIdx]);
+
+  // Scale loop (Experimental): see src/scaleLoop.js.
+  const loopSequence = useMemo(
+    () => buildLoopSequence({ strings, frets: instrument.frets, activeBox, selectedStrings, inScaleMap, rootIdx }),
+    [strings, instrument.frets, activeBox, selectedStrings, inScaleMap, rootIdx]
+  );
+  const loop = useScaleLoop({ seq: loopSequence, saved: savedPrefs.loop ?? {} });
+  // Tap a note on the neck to hear it, while the scale loop is on.
+  const tapNote = (sIdx, fret) => loop.playNote(midiAt(strings[sIdx], fret), `${sIdx}:${fret}`);
 
   // Only reset tuning if the current value isn't valid for this instrument —
   // preserves a restored saved tuning instead of overwriting it on every mount.
@@ -233,12 +263,13 @@ export default function Fretwork() {
           hiddenScales,
           dsMode,
           dontShowFretTip,
+          loop: { on: loop.on, settings: loop.settings }, // never resumes playing on load
         })
       );
     } catch {
       // ignore — e.g. running inside the Claude artifact sandbox
     }
-  }, [instrumentKey, tuningName, root, scaleName, labelMode, theme, hiddenScales, dsMode, dontShowFretTip]);
+  }, [instrumentKey, tuningName, root, scaleName, labelMode, theme, hiddenScales, dsMode, dontShowFretTip, loop.on, loop.settings]);
 
   // Scale the fretboard up to fill available vertical space on tall (desktop) viewports.
   // Floored at 1x so phones keep their scroll-based layout, except when the neck is
@@ -262,12 +293,6 @@ export default function Fretwork() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [strings.length, instrument.frets]);
-
-  const inScaleMap = useMemo(() => {
-    const map = new Map();
-    scale.intervals.forEach((iv, i) => map.set((rootIdx + iv) % 12, i));
-    return map;
-  }, [scale, rootIdx]);
 
   const selectFret = (fret) => {
     setHasUsedBox(true);
@@ -696,6 +721,7 @@ export default function Fretwork() {
                         fret={0}
                         isOpen
                         opacity={noteOpacity(sIdx, 0, true)}
+                        playing={loop.playingKey === `${sIdx}:0`}
                         inScaleMap={inScaleMap}
                         labelMode={labelMode}
                         scale={scale}
@@ -770,10 +796,18 @@ export default function Fretwork() {
                     // a short string has nothing to show above its start fret.
                     const localFret = fret - st.startFret;
                     const note = noteAt(st.note, localFret);
+                    const hearable = loop.on && localFret >= 0 && (inScaleMap.has(NOTES.indexOf(note)) || localFret === 0);
                     return (
                       <div
                         key={sIdx}
-                        style={{ width: COL_W, display: "flex", alignItems: "center", justifyContent: "center" }}
+                        onClick={hearable ? () => tapNote(sIdx, fret) : undefined}
+                        style={{
+                          width: COL_W,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          cursor: hearable ? "pointer" : undefined,
+                        }}
                       >
                         {localFret >= 0 && (
                           <NoteCell
@@ -781,6 +815,7 @@ export default function Fretwork() {
                             fret={fret}
                             isOpen={localFret === 0}
                             opacity={noteOpacity(sIdx, fret, false)}
+                            playing={loop.playingKey === `${sIdx}:${fret}`}
                             inScaleMap={inScaleMap}
                             labelMode={labelMode}
                             scale={scale}
@@ -1007,6 +1042,38 @@ export default function Fretwork() {
             </div>
           )}
 
+          {panel === "loop" && (
+            <div>
+              <SectionLabel colors={c}>TIME SIGNATURE</SectionLabel>
+              <OptionGrid
+                options={TIME_SIGS}
+                current={TIME_SIGS.find((t) => t.beats === loop.settings.beatsPerBar)?.key}
+                onSelect={(k) => loop.set({ beatsPerBar: TIME_SIGS.find((t) => t.key === k).beats })}
+                colors={c}
+              />
+              <SectionLabel colors={c} top>NOTES PER BEAT</SectionLabel>
+              <OptionGrid options={SUBDIVS} current={loop.settings.subdiv} onSelect={(k) => loop.set({ subdiv: k })} colors={c} />
+              <SectionLabel colors={c} top>DIRECTION</SectionLabel>
+              <OptionGrid options={DIRECTIONS} current={loop.settings.direction} onSelect={(k) => loop.set({ direction: k })} colors={c} />
+              <SectionLabel colors={c} top>OPTIONS</SectionLabel>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                <button onClick={() => loop.set({ click: !loop.settings.click })} style={pillStyle(loop.settings.click, c)}>Click</button>
+                <button onClick={() => loop.set({ countIn: !loop.settings.countIn })} style={pillStyle(loop.settings.countIn, c)}>1-bar count-in</button>
+                <button onClick={() => loop.set({ trainer: !loop.settings.trainer })} style={pillStyle(loop.settings.trainer, c)}>
+                  Speed trainer: +5 BPM every 2 loops
+                </button>
+              </div>
+              <div style={{ marginTop: 14, fontSize: 11, color: c.muted, fontFamily: "'IBM Plex Mono', monospace", lineHeight: 1.6 }}>
+                {activeBox === null && selectedStrings.length === 0
+                  ? "One octave from the root. Make a fret box or pick strings to loop that shape instead. "
+                  : ""}
+                {loopSequence.length > 0
+                  ? `${loopSequence.length} notes: ` + loopSequence.map((n) => midiName(n.midi)).join(" ")
+                  : "No scale notes in this box."}
+              </div>
+            </div>
+          )}
+
           {panel === "labels" && (
             <div>
               <div
@@ -1125,6 +1192,17 @@ export default function Fretwork() {
                 EXPERIMENTAL
               </div>
               <button
+                onClick={() => {
+                  loop.setOn((v) => !v);
+                  setPanel(null);
+                }}
+                aria-pressed={loop.on}
+                style={{ ...pillStyle(loop.on, c), display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}
+              >
+                <Play size={14} />
+                Scale loop (beta)
+              </button>
+              <button
                 onClick={() => setLabelMode((m) => (m === "finger" ? "note" : "finger"))}
                 style={{
                   display: "flex",
@@ -1145,6 +1223,72 @@ export default function Fretwork() {
             </div>
           )}
         </div>
+        </div>
+      )}
+
+      {/* Scale loop transport (Experimental): only while the mode is on */}
+      {loop.on && (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            padding: "8px 12px",
+            borderTop: `1px solid ${c.panelEdge}`,
+            background: c.panel,
+            position: "relative",
+            zIndex: 6,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", maxWidth: 480 }}>
+            <button
+              onClick={() => (loop.playing ? loop.stop() : loop.start())}
+              disabled={!loop.playing && loopSequence.length === 0}
+              aria-label={loop.playing ? "Stop" : "Play"}
+              style={{ ...roundBtn(c, true), width: 40, height: 40, opacity: !loop.playing && loopSequence.length === 0 ? 0.4 : 1 }}
+            >
+              {loop.playing ? <Square size={16} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+            </button>
+            <button onClick={() => loop.setBpm((b) => b - 5)} disabled={loop.settings.bpm <= BPM_MIN} aria-label="Slower" style={roundBtn(c)}>
+              <Minus size={14} />
+            </button>
+            <div style={{ textAlign: "center", minWidth: 36, fontFamily: "'IBM Plex Mono', monospace" }}>
+              <div style={{ fontSize: 17, fontWeight: 700, color: c.text, lineHeight: 1 }}>{loop.settings.bpm}</div>
+              <div style={{ fontSize: 9, color: c.muted, letterSpacing: "0.08em" }}>BPM</div>
+            </div>
+            <button onClick={() => loop.setBpm((b) => b + 5)} disabled={loop.settings.bpm >= BPM_MAX} aria-label="Faster" style={roundBtn(c)}>
+              <Plus size={14} />
+            </button>
+            <button onClick={loop.tapTempo} aria-label="Tap tempo" style={{ ...pillStyle(false, c), padding: "6px 10px", fontSize: 12, flexShrink: 0 }}>
+              Tap
+            </button>
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, minWidth: 0 }}>
+              <div style={{ display: "flex", gap: 4 }}>
+                {Array.from({ length: loop.settings.beatsPerBar }).map((_, i) => {
+                  const counting = loop.beatNow <= -2;
+                  const lit = counting ? -2 - loop.beatNow === i : loop.beatNow === i;
+                  return (
+                    <div
+                      key={i}
+                      style={{ width: 7, height: 7, borderRadius: "50%", background: lit ? (counting ? c.toneBorder : c.root) : c.panelEdge }}
+                    />
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: 9, color: c.muted, fontFamily: "'IBM Plex Mono', monospace", whiteSpace: "nowrap", overflow: "hidden", maxWidth: "100%" }}>
+                {loop.beatNow <= -2 ? "count-in" : loop.playing ? `loop ${loop.loopCount + 1}` : `${loopSequence.length} notes`}
+              </div>
+            </div>
+            <button
+              onClick={() => togglePanel("loop")}
+              aria-label="Scale loop settings"
+              style={{ ...roundBtn(c), borderColor: panel === "loop" ? c.root : c.panelEdge, color: panel === "loop" ? c.root : c.text }}
+            >
+              <SlidersHorizontal size={14} />
+            </button>
+            <button onClick={() => loop.setOn(false)} aria-label="Turn off scale loop" style={roundBtn(c)}>
+              <X size={14} />
+            </button>
+          </div>
         </div>
       )}
 
@@ -1269,12 +1413,15 @@ function fingerLabel(note, fret, activeBox, inScaleMap, instrumentKey) {
   return offset <= 3 ? String(offset + 1) : "–";
 }
 
-function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, colors, activeBox, instrumentKey, opacity = 1 }) {
-  const fade = { opacity, transition: "opacity 0.15s ease" };
+function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, colors, activeBox, instrumentKey, opacity = 1, playing = false }) {
+  // The note the scale loop is sounding right now pops and glows, even if faded.
+  const fade = playing
+    ? { opacity: 1, transform: "scale(1.3)", boxShadow: `0 0 0 3px ${colors.root}, 0 0 16px 4px ${colors.glow}`, transition: "transform 0.05s ease" }
+    : { opacity, transition: "opacity 0.15s ease, transform 0.15s ease" };
   // A faded token sits on an opaque backing in the page color, so the string
   // line doesn't show through it — only the token itself fades.
   const backed = (token, radius) =>
-    opacity < 1 ? <div style={{ background: colors.bg, borderRadius: radius }}>{token}</div> : token;
+    opacity < 1 && !playing ? <div style={{ background: colors.bg, borderRadius: radius }}>{token}</div> : token;
   const pitchClass = NOTES.indexOf(note);
   const degreeIdx = inScaleMap.get(pitchClass);
   const inScale = degreeIdx !== undefined;
@@ -1490,3 +1637,28 @@ registerSW({
     setInterval(check, 60 * 60 * 1000);
   },
 });
+
+// Section heading inside an option panel.
+function SectionLabel({ children, colors, top }) {
+  return (
+    <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: "0.08em", color: colors.muted, margin: top ? "14px 0 8px" : "0 0 8px" }}>
+      {children}
+    </div>
+  );
+}
+
+// Small round icon button (scale loop transport).
+function roundBtn(colors, accent) {
+  return {
+    flexShrink: 0,
+    width: 32,
+    height: 32,
+    borderRadius: "50%",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    border: `1px solid ${accent ? colors.root : colors.panelEdge}`,
+    background: accent ? colors.root : "transparent",
+    color: accent ? colors.rootText : colors.text,
+  };
+}
