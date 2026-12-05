@@ -195,7 +195,13 @@ export default function Fretwork() {
   const [hasUsedBox, setHasUsedBox] = useState(false);
   const [hasSetBoxWidth, setHasSetBoxWidth] = useState(false);
   const [selectedStrings, setSelectedStrings] = useState([]); // string indices highlighted via the open-string row
-  const [dsMode, setDsMode] = useState(savedPrefs.dsMode ?? "off"); // off | third | sixth | both
+  // Double stops is a mode, entered from the ••• sheet like the scale loop. The
+  // interval choice survives turning it off. Older saves kept one dsMode value
+  // (off | third | sixth | both); it seeds both fields.
+  const legacyDsMode = savedPrefs.dsMode ?? "off";
+  const [dsOn, setDsOn] = useState(savedPrefs.dsOn ?? legacyDsMode !== "off");
+  const [dsInterval, setDsInterval] = useState(savedPrefs.dsInterval ?? (legacyDsMode !== "off" ? legacyDsMode : "both")); // third | sixth | both
+  const dsMode = dsOn ? dsInterval : "off";
   const [dsChords, setDsChords] = useState(savedPrefs.dsChords ?? []); // selected chord chips, e.g. ["I", "IV", "V"]
   const [dsMarking, setDsMarking] = useState(savedPrefs.dsMarking ?? "bar"); // bar | capsule (Experimental)
   const [hiddenScales, setHiddenScales] = useState(
@@ -281,7 +287,8 @@ export default function Fretwork() {
           labelMode,
           theme,
           hiddenScales,
-          dsMode,
+          dsOn,
+          dsInterval,
           dsChords,
           dsMarking,
           dontShowFretTip,
@@ -293,7 +300,7 @@ export default function Fretwork() {
     } catch {
       // ignore — e.g. running inside the Claude artifact sandbox
     }
-  }, [instrumentKey, tuningName, root, scaleName, labelMode, theme, hiddenScales, dsMode, dsChords, dsMarking, dontShowFretTip, installHintSeen, onboarded, loop.on, loop.settings]);
+  }, [instrumentKey, tuningName, root, scaleName, labelMode, theme, hiddenScales, dsOn, dsInterval, dsChords, dsMarking, dontShowFretTip, installHintSeen, onboarded, loop.on, loop.settings]);
 
   // Scale the fretboard up to fill available vertical space on tall (desktop) viewports.
   // Floored at 1x so phones keep their scroll-based layout, except when the neck is
@@ -431,7 +438,8 @@ export default function Fretwork() {
     restoreScale(name);
     setScaleEditMode(true);
   };
-  const dsDisplay = { off: "Off", third: "3rds", sixth: "6ths", both: "Both" };
+  const dsDisplay = { third: "3rds", sixth: "6ths", both: "Both" };
+  const DS_CYCLE = ["third", "sixth", "both"];
 
   const gridW = strings.length * COL_W;
 
@@ -1197,47 +1205,17 @@ export default function Fretwork() {
               >
                 DOUBLE STOPS
               </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {["off", "third", "sixth", "both"].map((m) => (
-                  <button key={m} onClick={() => setDsMode(m)} style={pillStyle(m === dsMode, c)}>
-                    {dsDisplay[m]}
-                  </button>
-                ))}
-              </div>
-              {dsMode !== "off" && dsChordList.length > 0 && (
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-                  <button
-                    onClick={() => setDsChords(isPreset ? [] : CHORD_PRESET)}
-                    aria-pressed={isPreset}
-                    style={pillStyle(isPreset, c)}
-                  >
-                    {CHORD_PRESET.map((id) => dsChordList.find((ch) => ch.id === id).label).join(" ")}
-                  </button>
-                  {dsChordList.map((ch) => {
-                    const on = dsChords.includes(ch.id);
-                    const col = c.chord[ch.id];
-                    return (
-                      <button
-                        key={ch.id}
-                        onClick={() => toggleChord(ch.id)}
-                        aria-pressed={on}
-                        aria-label={`${ch.label} chord`}
-                        style={{
-                          ...pillStyle(false, c),
-                          minWidth: 44,
-                          fontFamily: "'IBM Plex Mono', monospace",
-                          border: `1px solid ${on ? col : c.panelEdge}`,
-                          background: on ? col : "transparent",
-                          color: on ? c.rootText : c.text,
-                          fontWeight: on ? 700 : 500,
-                        }}
-                      >
-                        {ch.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <button
+                onClick={() => {
+                  setDsOn((v) => !v);
+                  setPanel(null);
+                }}
+                aria-pressed={dsOn}
+                style={{ ...pillStyle(dsOn, c), display: "flex", alignItems: "center", gap: 8 }}
+              >
+                <DoubleStopIcon size={14} />
+                Double stops
+              </button>
 
               <div
                 style={{
@@ -1344,6 +1322,83 @@ export default function Fretwork() {
       )}
 
       {!panel && installHintVisible && <InstallHint colors={c} onDone={() => setInstallHintSeen(true)} />}
+
+      {/* Double stops toolbar: only while the mode is on */}
+      {dsOn && (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            padding: "8px 12px",
+            borderTop: `1px solid ${c.panelEdge}`,
+            background: c.panel,
+            position: "relative",
+            zIndex: 6,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", maxWidth: 480 }}>
+            {/* One button cycles 3rds → 6ths → Both */}
+            <button
+              onClick={() => setDsInterval((m) => DS_CYCLE[(DS_CYCLE.indexOf(m) + 1) % DS_CYCLE.length])}
+              aria-label={`Double stop interval: ${dsDisplay[dsInterval]}. Tap to change.`}
+              style={{
+                ...pillStyle(true, c),
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "8px 12px",
+                minWidth: 82,
+                justifyContent: "center",
+                fontWeight: 700,
+                flexShrink: 0,
+              }}
+            >
+              <DoubleStopIcon size={14} />
+              {dsDisplay[dsInterval]}
+            </button>
+            {/* Chord chips (the same filter that used to sit in the ••• sheet) */}
+            <div style={{ flex: 1, minWidth: 0, display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none" }}>
+              {dsChordList.length > 0 && (
+                <button
+                  onClick={() => setDsChords(isPreset ? [] : CHORD_PRESET)}
+                  aria-pressed={isPreset}
+                  style={{ ...pillStyle(isPreset, c), padding: "8px 10px", flexShrink: 0 }}
+                >
+                  {CHORD_PRESET.map((id) => dsChordList.find((ch) => ch.id === id).label).join(" ")}
+                </button>
+              )}
+              {dsChordList.map((ch) => {
+                const on = dsChords.includes(ch.id);
+                const col = c.chord[ch.id];
+                return (
+                  <button
+                    key={ch.id}
+                    onClick={() => toggleChord(ch.id)}
+                    aria-pressed={on}
+                    aria-label={`${ch.label} chord`}
+                    style={{
+                      ...pillStyle(false, c),
+                      padding: "8px 8px",
+                      minWidth: 40,
+                      flexShrink: 0,
+                      fontFamily: "'IBM Plex Mono', monospace",
+                      border: `1px solid ${on ? col : c.panelEdge}`,
+                      background: on ? col : "transparent",
+                      color: on ? c.rootText : c.text,
+                      fontWeight: on ? 700 : 500,
+                    }}
+                  >
+                    {ch.label}
+                  </button>
+                );
+              })}
+            </div>
+            <button onClick={() => setDsOn(false)} aria-label="Turn off double stops" style={{ ...roundBtn(c), flexShrink: 0 }}>
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Scale loop transport (Experimental): only while the mode is on */}
       {loop.on && (
@@ -1539,6 +1594,17 @@ function fingerLabel(note, fret, activeBox, inScaleMap, instrumentKey) {
 // - bar: a thick bar from note center to note center; the note tokens cover its
 //   ends, so it reads as one rigid object rather than an arrow.
 // - capsule: a tinted rounded band around both notes.
+// Two notes joined by a bar: the double-stop mark in miniature.
+function DoubleStopIcon({ size = 14, color = "currentColor" }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} aria-hidden="true" style={{ flexShrink: 0 }}>
+      <line x1="9.3" y1="14.7" x2="14.7" y2="9.3" strokeWidth={4} strokeLinecap="round" />
+      <circle cx="6.5" cy="17.5" r="4" fill="none" />
+      <circle cx="17.5" cy="6.5" r="4" fill="none" />
+    </svg>
+  );
+}
+
 function DoubleStopMark({ marking, x1, y1, x2, y2, color, dim }) {
   const opacity = dim ? 0.18 : 0.9;
   if (marking === "capsule") {
