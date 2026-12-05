@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X } from "lucide-react";
+import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X, Heart, Coffee } from "lucide-react";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, CHORD_PRESET } from "./doubleStops";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
@@ -31,6 +31,13 @@ const LABEL_MODES = [
 // menu) and deliberately left out of the primary Labels menu until its
 // per-instrument fingering logic is correct.
 const PRIMARY_LABEL_MODES = LABEL_MODES.filter((m) => m.key !== "finger");
+
+// Donation links, shown at the bottom of the ••• sheet. Keep in sync with
+// .github/FUNDING.yml (the repo's Sponsor button).
+const SUPPORT_LINKS = [
+  { label: "GitHub Sponsors", href: "https://github.com/sponsors/irrw", icon: Heart },
+  { label: "Ko-fi", href: "https://ko-fi.com/reynastudio", icon: Coffee },
+];
 
 const INSTRUMENTS = {
   guitar: {
@@ -1270,6 +1277,32 @@ export default function Fretwork() {
                   <button key={m} onClick={() => setDsMarking(m)} style={pillStyle(m === dsMarking, c)}>
                     {m === "bar" ? "Bar" : "Capsule"}
                   </button>
+                ))}
+              </div>
+
+              <div
+                style={{
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: 11,
+                  letterSpacing: "0.08em",
+                  color: c.muted,
+                  margin: "14px 0 8px",
+                }}
+              >
+                SUPPORT FRETWORK
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {SUPPORT_LINKS.map(({ label, href, icon: Icon }) => (
+                  <a
+                    key={href}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ ...pillStyle(false, c), display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}
+                  >
+                    <Icon size={14} />
+                    {label}
+                  </a>
                 ))}
               </div>
             </div>

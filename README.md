@@ -64,6 +64,10 @@ gh pr merge --squash --delete-branch
 
 Merging to `main` auto-deploys to production via Vercel within a minute or two — no manual deploy step.
 
+## Support
+
+Fretwork is free and open source. If it helps your playing, you can support it through [GitHub Sponsors](https://github.com/sponsors/irrw) or [Ko-fi](https://ko-fi.com/reynastudio). The same links are at the bottom of the app's ••• sheet.
+
 ## Architecture
 
 See `DECISIONS.md` for product decisions, intent, and design rationale.
