@@ -6,6 +6,13 @@ import { primaryButtonStyle } from "./buttons";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, CHORD_PRESET } from "./doubleStops";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
+// Instrument silhouettes for the first-run picker (credits in src/assets/icons/instruments/ATTRIBUTION.md).
+const INSTRUMENT_ICONS = Object.fromEntries(
+  Object.entries(import.meta.glob("./assets/icons/instruments/*.svg", { eager: true, query: "?url", import: "default" })).map(([path, url]) => [
+    path.split("/").pop().replace(".svg", ""),
+    url,
+  ])
+);
 
 // ---------- Music data ----------
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -1341,16 +1348,7 @@ export default function Fretwork() {
         <FirstRun
           colors={c}
           logoUrl={logoMarkUrl}
-          instruments={Object.entries(INSTRUMENTS).map(([key, ins]) => {
-            const first = Object.values(ins.tunings)[0];
-            return {
-              key,
-              label: ins.label,
-              strings: first.length,
-              // a short string that starts up the neck (banjo's 5th) is written lowercase, as banjo players do
-              tuning: first.map((st) => (typeof st === "string" ? st : st.note.toLowerCase())).join(" "),
-            };
-          })}
+          instruments={Object.entries(INSTRUMENTS).map(([key, ins]) => ({ key, label: ins.label, icon: INSTRUMENT_ICONS[key] }))}
           onPick={(key) => {
             setInstrumentKey(key);
             setTuningName(Object.keys(INSTRUMENTS[key].tunings)[0]);
