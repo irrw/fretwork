@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X, QrCode, Heart, Coffee } from "lucide-react";
+import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X, QrCode, Heart } from "lucide-react";
 import { ShareSheet, InstallHint, arrivedFromQr, isStandalone } from "./share";
 import { FirstRun } from "./welcome";
+import { SupportModal, SUPPORT_LABEL } from "./support";
 import { primaryButtonStyle } from "./buttons";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, CHORD_PRESET } from "./doubleStops";
@@ -34,13 +35,6 @@ const LABEL_MODES = [
 // menu) and deliberately left out of the primary Labels menu until its
 // per-instrument fingering logic is correct.
 const PRIMARY_LABEL_MODES = LABEL_MODES.filter((m) => m.key !== "finger");
-
-// Donation links, shown beside Share on the last row of the ••• sheet. Keep in sync with
-// .github/FUNDING.yml (the repo's Sponsor button).
-const SUPPORT_LINKS = [
-  { label: "Ko-fi", href: "https://ko-fi.com/reynastudio", icon: Coffee },
-  { label: "Sponsor", title: "GitHub Sponsors", href: "https://github.com/sponsors/irrw", icon: Heart },
-];
 
 const INSTRUMENTS = {
   guitar: {
@@ -213,6 +207,7 @@ export default function Fretwork() {
   const [fretTipDismissed, setFretTipDismissed] = useState(false); // this-session-only dismissal
   const [fretTipCheckbox, setFretTipCheckbox] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   // Install hint: once, only for people who arrived by scanning a share QR.
   const [installHintSeen, setInstallHintSeen] = useState(savedPrefs.installHintSeen ?? false);
   const [showInstallHint] = useState(() => arrivedFromQr && !isStandalone() && !(savedPrefs.installHintSeen ?? false));
@@ -1304,7 +1299,8 @@ export default function Fretwork() {
               >
                 SHARE & SUPPORT
               </div>
-              {/* One row: Share (QR), Ko-fi, Sponsor, equal widths. */}
+              {/* One row: Share (QR), then the wider support button, which opens the
+                  donation links in a modal. */}
               <div style={{ display: "flex", gap: 8 }}>
                 <button
                   onClick={() => {
@@ -1317,19 +1313,16 @@ export default function Fretwork() {
                   <QrCode size={14} />
                   Share
                 </button>
-                {SUPPORT_LINKS.map(({ label, title, href, icon: Icon }) => (
-                  <a
-                    key={href}
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={title ?? label}
-                    style={{ ...primaryButtonStyle(c), ...rowBtn, textDecoration: "none" }}
-                  >
-                    <Icon size={14} />
-                    {label}
-                  </a>
-                ))}
+                <button
+                  onClick={() => {
+                    setPanel(null);
+                    setSupportOpen(true);
+                  }}
+                  style={{ ...primaryButtonStyle(c), ...rowBtn, flex: "2 1 0" }}
+                >
+                  <Heart size={14} />
+                  {SUPPORT_LABEL}
+                </button>
               </div>
             </div>
           )}
@@ -1507,6 +1500,7 @@ export default function Fretwork() {
       </div>
       </div>
       {shareOpen && <ShareSheet colors={c} onClose={() => setShareOpen(false)} />}
+      {supportOpen && <SupportModal colors={c} onClose={() => setSupportOpen(false)} />}
     </div>
   );
 }
