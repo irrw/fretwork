@@ -3,9 +3,9 @@ name: run-fretwork
 description: Build, run, and drive fretwork (the mobile-first scale/fingering visualizer). Use when asked to start fretwork, run its dev server, take a screenshot of its UI, or verify a UI change actually renders.
 ---
 
-Fretwork is a Vite + React single-page app with no test suite — verification means starting the dev server and driving a real headless Chromium against it. This environment has no `chromium-cli` installed, so the driver is a small custom Playwright REPL: `.claude/skills/run-fretwork/driver.mjs`.
+Fretwork is a Vite + React single-page app with only a small unit-test suite (`npm test`, pure logic such as `src/doubleStops.js`) — UI verification means starting the dev server and driving a real headless Chromium against it. This environment has no `chromium-cli` installed, so the driver is a small custom Playwright REPL: `.claude/skills/run-fretwork/driver.mjs`.
 
-All paths below are relative to the repo root (`~/projects/fretwork`).
+All paths below are relative to the repo root.
 
 ## Prerequisites
 
@@ -22,7 +22,7 @@ Do **not** pass `--with-deps` — it shells out to `sudo apt-get`, which fails h
 
 ## Build
 
-No separate build step needed to run the app locally — `npm run dev` serves it directly. (`npm run build` exists for the production/Pages bundle, unrelated to local verification.)
+No separate build step needed to run the app locally — `npm run dev` serves it directly. (`npm run build` produces the production bundle Vercel deploys, unrelated to local verification.)
 
 ## Run (agent path)
 
@@ -106,9 +106,10 @@ npm run dev   # opens on http://localhost:5173/, Ctrl-C to stop
 
 ## Test
 
-No automated test suite exists for this project. `npm run build` is the closest thing to a correctness check (fails on JSX/import errors); run it after larger changes:
+`npm test` runs the unit tests (Node's built-in `node --test`; pure logic only, no UI). `npm run build` is the other correctness check (fails on JSX/import errors); run both after larger changes:
 
 ```bash
+npm test
 npm run build
 ```
 
@@ -116,7 +117,7 @@ npm run build
 
 ## Gotchas
 
-- **The fretboard's vertical scale is viewport-height-dependent by design** (a `ResizeObserver`-driven CSS transform fills tall viewports, floored at 1x so short/mobile viewports are unaffected). If you're screenshotting to verify a layout change, use two contrasting viewport heights (e.g. `375x667` and `1600x1200`) — testing only one size can hide a regression in the other.
+- **The fretboard's vertical scale is viewport-height-dependent by design** (a `ResizeObserver`-driven CSS transform fills tall viewports; height alone never scales it below 1x, but it does shrink below 1x when the neck is wider than the window, e.g. a 6-string guitar at ~320px wide). If you're screenshotting to verify a layout change, use two contrasting viewport heights (e.g. `375x667` and `1600x1200`) plus a narrow width (e.g. `320x700` with guitar) — testing only one size can hide a regression in the others.
 - **A naive readline `pause()`/`resume()` REPL loop doesn't serialize a heredoc's buffered lines** — Node's readline can emit several already-buffered `line` events before an async handler's `pause()` call takes effect, causing commands to run out of order (and a `resume()`-after-`close()` crash on the final command). The driver instead collects all lines up front, then `await`s them one at a time in a plain `for` loop.
 - **`npx playwright install --with-deps` fails here** — it shells out to `sudo apt-get`, and there's no password/TTY for sudo in this environment. Skip `--with-deps`; the plain browser download runs fine without extra system packages.
 - **A screenshot taken immediately after clicking something with a CSS transition (e.g. the theme toggle, which does `transition: background 0.2s ease`) can capture a stale paint** — the fretboard area rendered fully black in one such screenshot even though computed styles and every other panel had already updated correctly to the light theme; a `sleep 300`-`500` before the follow-up screenshot fixed it. This looks exactly like a real rendering bug and cost real time to rule out — always `sleep` after a themed/transitioned action, not just after `nav`.

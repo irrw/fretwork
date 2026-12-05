@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X, QrCode } from "lucide-react";
+import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X, QrCode, Heart, Coffee } from "lucide-react";
 import { ShareSheet, InstallHint, arrivedFromQr, isStandalone } from "./share";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, CHORD_PRESET } from "./doubleStops";
@@ -32,6 +32,13 @@ const LABEL_MODES = [
 // menu) and deliberately left out of the primary Labels menu until its
 // per-instrument fingering logic is correct.
 const PRIMARY_LABEL_MODES = LABEL_MODES.filter((m) => m.key !== "finger");
+
+// Donation links, shown beside Share on the last row of the ••• sheet. Keep in sync with
+// .github/FUNDING.yml (the repo's Sponsor button).
+const SUPPORT_LINKS = [
+  { label: "Ko-fi", href: "https://ko-fi.com/reynastudio", icon: Coffee },
+  { label: "Sponsor", title: "GitHub Sponsors", href: "https://github.com/sponsors/irrw", icon: Heart },
+];
 
 const INSTRUMENTS = {
   guitar: {
@@ -872,7 +879,8 @@ export default function Fretwork() {
             zIndex: 6,
             background: c.panel,
             borderTop: `1px solid ${c.panelEdge}`,
-            maxHeight: "45vh",
+            // Grow to fit the content; scroll only if it can't fit above the bar.
+            maxHeight: "calc(100dvh - 72px - env(safe-area-inset-top))",
             overflowY: "auto",
             display: "flex",
             justifyContent: "center",
@@ -1142,16 +1150,6 @@ export default function Fretwork() {
 
           {panel === "more" && (
             <div>
-              <button
-                onClick={() => {
-                  setPanel(null);
-                  setShareOpen(true);
-                }}
-                style={{ ...pillStyle(false, c), width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 16 }}
-              >
-                <QrCode size={16} />
-                Share Fretwork
-              </button>
               <div
                 style={{
                   fontFamily: "'IBM Plex Mono', monospace",
@@ -1287,6 +1285,45 @@ export default function Fretwork() {
                   <button key={m} onClick={() => setDsMarking(m)} style={pillStyle(m === dsMarking, c)}>
                     {m === "bar" ? "Bar" : "Capsule"}
                   </button>
+                ))}
+              </div>
+
+              <div
+                style={{
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: 11,
+                  letterSpacing: "0.08em",
+                  color: c.muted,
+                  margin: "14px 0 8px",
+                }}
+              >
+                SHARE & SUPPORT
+              </div>
+              {/* One row: Share (QR), Ko-fi, Sponsor, equal widths. */}
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  onClick={() => {
+                    setPanel(null);
+                    setShareOpen(true);
+                  }}
+                  aria-label="Share Fretwork"
+                  style={{ ...pillStyle(false, c), ...rowBtn }}
+                >
+                  <QrCode size={14} />
+                  Share
+                </button>
+                {SUPPORT_LINKS.map(({ label, title, href, icon: Icon }) => (
+                  <a
+                    key={href}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={title ?? label}
+                    style={{ ...pillStyle(false, c), ...rowBtn, textDecoration: "none" }}
+                  >
+                    <Icon size={14} />
+                    {label}
+                  </a>
                 ))}
               </div>
             </div>
@@ -1758,6 +1795,9 @@ registerSW({
     setInterval(check, 60 * 60 * 1000);
   },
 });
+
+// Equal-width button in the ••• sheet's Share & Support row.
+const rowBtn = { flex: "1 1 0", minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 8px" };
 
 // Section heading inside an option panel.
 function SectionLabel({ children, colors, top }) {
