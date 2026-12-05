@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X, QrCode, Heart, Coffee } from "lucide-react";
 import { ShareSheet, InstallHint, arrivedFromQr, isStandalone } from "./share";
+import { primaryButtonStyle } from "./buttons";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, CHORD_PRESET } from "./doubleStops";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
@@ -1307,7 +1308,7 @@ export default function Fretwork() {
                     setShareOpen(true);
                   }}
                   aria-label="Share Fretwork"
-                  style={{ ...pillStyle(false, c), ...rowBtn }}
+                  style={{ ...primaryButtonStyle(c), ...rowBtn }}
                 >
                   <QrCode size={14} />
                   Share
@@ -1319,7 +1320,7 @@ export default function Fretwork() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={title ?? label}
-                    style={{ ...pillStyle(false, c), ...rowBtn, textDecoration: "none" }}
+                    style={{ ...primaryButtonStyle(c), ...rowBtn, textDecoration: "none" }}
                   >
                     <Icon size={14} />
                     {label}

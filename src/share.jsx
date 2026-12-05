@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import qrcode from "qrcode-generator";
 import { X, Share2, Copy, Check } from "lucide-react";
+import { primaryButtonStyle } from "./buttons";
 
 // The QR carries this marker so the app can tell a scanned arrival apart from
 // a normal visit, and offer the install hint only to those people.
@@ -137,19 +138,7 @@ export function ShareSheet({ colors: c, onClose }) {
   };
 
   const qrSize = Math.max(200, Math.min(vw - 64, 360));
-  const btn = {
-    display: "flex",
-    alignItems: "center",
-    gap: 8,
-    padding: "10px 18px",
-    borderRadius: 22,
-    border: `1px solid ${c.root}`,
-    background: c.root,
-    color: c.rootText,
-    fontSize: 14,
-    fontWeight: 600,
-    fontFamily: "'IBM Plex Sans', sans-serif",
-  };
+  const btn = { ...primaryButtonStyle(c), display: "flex", alignItems: "center", gap: 8, padding: "10px 18px", fontSize: 14 };
 
   return (
     <div
@@ -301,15 +290,7 @@ export function InstallHint({ colors: c, onDone }) {
         {prompt && (
           <button
             onClick={install}
-            style={{
-              padding: "8px 16px",
-              borderRadius: 20,
-              border: `1px solid ${c.root}`,
-              background: c.root,
-              color: c.rootText,
-              fontSize: 13,
-              fontWeight: 600,
-            }}
+            style={primaryButtonStyle(c)}
           >
             Install
           </button>
