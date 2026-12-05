@@ -3,6 +3,7 @@
 // "First-run welcome and instrument picker".
 import React, { useState } from "react";
 import { ChevronLeft } from "lucide-react";
+import { primaryButtonStyle } from "./buttons";
 
 const SANS = "'IBM Plex Sans', sans-serif";
 const MONO = "'IBM Plex Mono', monospace";
@@ -63,20 +64,9 @@ function Badge({ text, tilt, color, c }) {
   );
 }
 
+// The shared solid-fill primary button, sized up for a full-width, thumb-reach CTA.
 function primaryBtn(c) {
-  return {
-    width: "100%",
-    maxWidth: 360,
-    padding: "15px 20px",
-    borderRadius: 28,
-    border: `1px solid ${c.root}`,
-    background: c.root,
-    color: c.rootText,
-    fontFamily: SANS,
-    fontSize: 16,
-    fontWeight: 600,
-    cursor: "pointer",
-  };
+  return { ...primaryButtonStyle(c), width: "100%", maxWidth: 360, padding: "15px 20px", borderRadius: 28, fontSize: 16 };
 }
 
 // instruments: [{ key, label, strings: number, tuning: "G D A E" }]
