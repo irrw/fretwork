@@ -18,6 +18,7 @@ A mobile-first scale and fingering visualizer for mandolin, guitar, ukulele, and
 - Two-step onboarding tooltip for box selection (with "don't show this again")
 - Persistent settings (localStorage)
 - Installable as an app (PWA) with offline support and automatic updates
+- Share Fretwork with a QR code (••• sheet): a friend scans it to open the app, and gets a one-time install hint
 
 ## Local development
 

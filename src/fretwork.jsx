@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X } from "lucide-react";
+import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X, QrCode } from "lucide-react";
+import { ShareSheet, InstallHint, arrivedFromQr, isStandalone } from "./share";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, CHORD_PRESET } from "./doubleStops";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
@@ -202,6 +203,11 @@ export default function Fretwork() {
   const [dontShowFretTip, setDontShowFretTip] = useState(savedPrefs.dontShowFretTip ?? false);
   const [fretTipDismissed, setFretTipDismissed] = useState(false); // this-session-only dismissal
   const [fretTipCheckbox, setFretTipCheckbox] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  // Install hint: once, only for people who arrived by scanning a share QR.
+  const [installHintSeen, setInstallHintSeen] = useState(savedPrefs.installHintSeen ?? false);
+  const [showInstallHint] = useState(() => arrivedFromQr && !isStandalone() && !(savedPrefs.installHintSeen ?? false));
+  const installHintVisible = showInstallHint && !installHintSeen;
   const scrollRef = useRef(null);
 
   const c = THEMES[theme];
@@ -273,13 +279,14 @@ export default function Fretwork() {
           dsChords,
           dsMarking,
           dontShowFretTip,
+          installHintSeen,
           loop: { on: loop.on, settings: loop.settings }, // never resumes playing on load
         })
       );
     } catch {
       // ignore — e.g. running inside the Claude artifact sandbox
     }
-  }, [instrumentKey, tuningName, root, scaleName, labelMode, theme, hiddenScales, dsMode, dsChords, dsMarking, dontShowFretTip, loop.on, loop.settings]);
+  }, [instrumentKey, tuningName, root, scaleName, labelMode, theme, hiddenScales, dsMode, dsChords, dsMarking, dontShowFretTip, installHintSeen, loop.on, loop.settings]);
 
   // Scale the fretboard up to fill available vertical space on tall (desktop) viewports.
   // Floored at 1x so phones keep their scroll-based layout, except when the neck is
@@ -618,7 +625,7 @@ export default function Fretwork() {
             {/* Two-step onboarding tooltip: step 1 points at FRET_TIP_TARGET ("start a
                 box"); once that first tap drops an anchor, step 2 points at a nearby
                 fret ("set its width"). One dismissal / don't-show-again covers both. */}
-            {!fretTipDismissed && !dontShowFretTip && !hasUsedBox && (
+            {!fretTipDismissed && !dontShowFretTip && !installHintVisible && !hasUsedBox && (
               <OnboardingTip
                 fret={FRET_TIP_TARGET}
                 text="Tap a fret to start a box, tap another to set its width"
@@ -628,7 +635,7 @@ export default function Fretwork() {
                 onDismiss={dismissFretTip}
               />
             )}
-            {!fretTipDismissed && !dontShowFretTip && selectionStart !== null && !hasSetBoxWidth && (
+            {!fretTipDismissed && !dontShowFretTip && !installHintVisible && selectionStart !== null && !hasSetBoxWidth && (
               <OnboardingTip
                 fret={widthTipFret(selectionStart, instrument.frets)}
                 text="Now tap another fret to set the box's width"
@@ -1135,6 +1142,16 @@ export default function Fretwork() {
 
           {panel === "more" && (
             <div>
+              <button
+                onClick={() => {
+                  setPanel(null);
+                  setShareOpen(true);
+                }}
+                style={{ ...pillStyle(false, c), width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 16 }}
+              >
+                <QrCode size={16} />
+                Share Fretwork
+              </button>
               <div
                 style={{
                   fontFamily: "'IBM Plex Mono', monospace",
@@ -1277,6 +1294,8 @@ export default function Fretwork() {
         </div>
         </div>
       )}
+
+      {!panel && installHintVisible && <InstallHint colors={c} onDone={() => setInstallHintSeen(true)} />}
 
       {/* Scale loop transport (Experimental): only while the mode is on */}
       {loop.on && (
@@ -1432,6 +1451,7 @@ export default function Fretwork() {
         </div>
       </div>
       </div>
+      {shareOpen && <ShareSheet colors={c} onClose={() => setShareOpen(false)} />}
     </div>
   );
 }

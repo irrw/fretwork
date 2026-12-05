@@ -185,3 +185,23 @@ Built from the "Fretwork — Double Stops v2 Spec" (Claude Doc) plus decisions m
 - **Box edge**: a pair is drawn when either note is inside the box; its partner may reach past the edge.
 - **No box = whole neck** (iván, 2026-12-04): with no frets selected, double stops show exactly as if frets 0–15 were selected, open strings included. Before, the overlay showed nothing until a box or strings were picked, which read as broken. Trade-off accepted: with no box nothing fades, and Both with several chords (or most guitar views) gets busy; the chord chips are the way to cut clutter, one chord being the clearest whole-neck view.
 - **Next (Phase 2)**: tapping a note opens a pivot view (its partners on the adjacent string toward the nut and toward the body, grouped as R, 3 and 5 pivots); tap-to-identify sheet (F4); 4ths/5ths (F5); shape legend (F7). Audio now exists via the scale loop, so tap-to-hear (F8) is possible.
+
+### Share Fretwork with a QR code (built, Dec 2026)
+
+Spec for the roadmap item "Share the app with a QR code" (idea write-up in PR #28). Goal: a player at a jam pulls up a QR on their phone, a friend scans it, opens Fretwork and installs it. Serves the word-of-mouth distribution model.
+
+- **Entry point**: a full-width "Share Fretwork" row at the top of the ••• sheet (top, so it isn't scrolled out of view in the 45vh sheet). No permanent button, in line with minimal UI.
+- **Share view**: full screen, a large QR (screen width minus margins, capped at 360px) with the host printed under it in mono (`fretwork-pi.vercel.app`). The QR is always black on white with a 4-module quiet zone, whatever the theme, because scanners handle inverted or low-contrast codes poorly. Close with ✕, a tap outside, or Escape.
+- **Offline**: drawn in the app as an SVG with `qrcode-generator` (no dependencies, ~20 KB), so it works in the installed app with no signal. Error correction level M.
+- **Share link button**: uses the Web Share API (`navigator.share`) where it exists (phones). Where it doesn't (most desktop browsers), the button becomes **Copy link** instead, so the slot is never empty.
+- **Which URL**: the current origin, not a hard-coded domain. Production shares the production URL; a Vercel preview shares itself, so a preview can be tested end to end on a phone. If a custom domain is added, it's picked up automatically once the app is served from it.
+- **The link doesn't carry the current instrument, key or scale** (decided): the point is installing the app, and a scanned link that silently changes the friend's saved instrument or key would be surprising. Parameters can be added later without breaking old codes.
+- **Install hint** (decided: yes, one time, QR arrivals only): the QR link carries `?from=qr`. On load the app reads it and strips it from the address bar right away, so an iPhone's Add to Home Screen saves the plain URL. If the person isn't already in the installed app (`display-mode: standalone`, or `navigator.standalone` on iOS), a card above the bottom bar says how to install:
+  - Android/Chrome (when `beforeinstallprompt` fired): an **Install** button that opens the browser's own install dialog, plus **Not now**.
+  - iPhone/iPad: "Tap Share, then Add to Home Screen" with the iOS share glyph, plus **Got it**.
+  - Anything else: "Open your browser menu and choose Install app or Add to Home screen."
+  
+  Any button saves `installHintSeen` in `fretwork.prefs.v1`, so it never shows again, even on a second scan. Normal visitors (no `?from=qr`) never see it.
+- **Order with onboarding**: the fret-box tooltip waits until the install hint is dismissed, so a new user sees one thing at a time. When the **First-run instrument picker** is built, it should come before both.
+- **Code**: `src/share.jsx` (QR, share view, install hint, arrival detection); wiring in `src/fretwork.jsx`.
+- **Not done / open**: no in-app analytics on how many people arrive by QR (none exist anywhere in the app). Not yet tested on a real iPhone and Android phone.
