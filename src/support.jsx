@@ -10,13 +10,13 @@ export const SUPPORT_LABEL = "Buy me some strings";
 const SUPPORT_LINKS = [
   {
     label: "Ko-fi",
-    note: "One-off tip, card or PayPal, no account needed",
+    note: "A tip jar for creators. Leave a one-off tip by card or PayPal, no account needed.",
     href: "https://ko-fi.com/reynastudio",
     icon: Coffee,
   },
   {
     label: "GitHub Sponsors",
-    note: "One-off or monthly, with a GitHub account",
+    note: "Back the developer through GitHub, once or monthly. GitHub keeps no fee.",
     href: "https://github.com/sponsors/irrw",
     icon: Heart,
   },
@@ -88,7 +88,7 @@ export function SupportModal({ colors: c, onClose }) {
           {SUPPORT_LABEL}
         </div>
         <div style={{ fontSize: 13, lineHeight: 1.45, color: c.text, marginBottom: 14 }}>
-          Fretwork is free and open source. If it helps your playing, a set of strings keeps it going.
+          Fretwork is free, open-source software, built to help musicians play. No funding, no ads, just a player making a tool. If it helps you, a set of strings keeps it going.
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {SUPPORT_LINKS.map(({ label, note, href, icon: Icon }) => (
