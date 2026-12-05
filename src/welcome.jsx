@@ -37,28 +37,6 @@ function Mark({ color, size }) {
   );
 }
 
-// An instrument silhouette, drawn as a mask so it takes the theme's color.
-function Silhouette({ url, color, size }) {
-  return (
-    <div
-      aria-hidden="true"
-      style={{
-        width: size,
-        height: size,
-        backgroundColor: color,
-        WebkitMaskImage: `url(${url})`,
-        maskImage: `url(${url})`,
-        WebkitMaskRepeat: "no-repeat",
-        maskRepeat: "no-repeat",
-        WebkitMaskPosition: "center",
-        maskPosition: "center",
-        WebkitMaskSize: "contain",
-        maskSize: "contain",
-      }}
-    />
-  );
-}
-
 function Badge({ text, tilt, color, c }) {
   return (
     <span
@@ -91,7 +69,7 @@ function primaryBtn(c) {
   return { ...primaryButtonStyle(c), width: "100%", maxWidth: 360, padding: "15px 20px", borderRadius: 28, fontSize: 16 };
 }
 
-// instruments: [{ key, label, icon?: url of a one-color SVG silhouette }]
+// instruments: [{ key, label }]
 export function FirstRun({ colors: c, logoUrl, instruments, onPick }) {
   const [step, setStep] = useState("welcome"); // welcome | pick
 
@@ -182,7 +160,7 @@ export function FirstRun({ colors: c, logoUrl, instruments, onPick }) {
                   key={ins.key}
                   onClick={() => onPick(ins.key)}
                   style={{
-                    minHeight: 164,
+                    aspectRatio: "1 / 1",
                     padding: "16px 10px",
                     borderRadius: 18,
                     border: `1px solid ${c.panelEdge}`,
@@ -197,8 +175,7 @@ export function FirstRun({ colors: c, logoUrl, instruments, onPick }) {
                     fontFamily: SANS,
                   }}
                 >
-                  {ins.icon && <Silhouette url={ins.icon} color={c.root} size={92} />}
-                  <span style={{ fontSize: 17, fontWeight: 600, letterSpacing: "0.01em" }}>{ins.label}</span>
+                  <span style={{ fontSize: 20, fontWeight: 600, letterSpacing: "0.01em" }}>{ins.label}</span>
                 </button>
               ))}
             </div>
