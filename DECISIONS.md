@@ -26,7 +26,7 @@ The ranked view of everything open below. Details for each item live in **Follow
 
 5. **Neck length past 15 frets**: per-instrument fret-count research, then a pagination design. Also unblocks banjo's 22-fret neck.
 6. **Share via QR code**: small, and it directly serves the word-of-mouth distribution model. See **Share the app with a QR code**.
-7. **First-run instrument picker**: replaces the mandolin-for-everyone default now that there are four instruments.
+7. **First-run welcome and instrument picker** (built, Dec 2026, on top of the QR share PR): replaces the mandolin-for-everyone default now that there are four instruments. See **First-run welcome and instrument picker**.
 8. **Custom tunings**: needs an octave per string to work with the scale loop (#29 added `octaves` per tuning), so the input has to ask for or infer one.
 
 **Later** (ideas that need a design pass, or wait on usage):
@@ -35,6 +35,7 @@ The ranked view of everything open below. Details for each item live in **Follow
 - **Key/scale note-equivalence dial**.
 - **Finger-position research** for banjo (and a second check for the others).
 - **Desktop bottom bar** and **Window Controls Overlay**: only if desktop use becomes real.
+- **Instrument icons on the picker** (iván, Dec 2026, needs a design pass): a headstock silhouette above each name on the first-run picker. Source: the set the original logo came from, "Guitar Headstocks" by Studio TROISQUATRE on Noun Project (CC BY 3.0, credit required): [Martin guitar](https://thenounproject.com/icon/martin-guitar-headstock-154991/) (chosen for bluegrass), [mandolin](https://thenounproject.com/icon/mandolin-headstock-154995/) (SVG already in git history, commit 2c6ad9f), [banjo](https://thenounproject.com/icon/banjo-headstock-154974/), [ukulele](https://thenounproject.com/icon/ukulele-headstock-171499/). SVG downloads need a Noun Project login.
 
 **Decisions to settle** (they shape items above):
 
@@ -64,7 +65,7 @@ The ranked view of everything open below. Details for each item live in **Follow
 
 ## Persistence
 
-Settings (instrument, tuning, root, scale, label mode, theme, hidden-scale list, double-stop mode, and the onboarding tooltip's don't-show-again flag) persist via `localStorage` under a single versioned key (`fretwork.prefs.v1`). All reads/writes are try/catch-wrapped and fail silently — `localStorage` is unavailable inside the Claude.ai artifact sandbox this was prototyped in, so persistence simply no-ops there; it activates for real once deployed to actual static hosting.
+Settings (instrument, tuning, root, scale, label mode, theme, hidden-scale list, double-stop mode, the onboarding tooltip's don't-show-again flag, the install hint's `installHintSeen`, and the first-run `onboarded` flag) persist via `localStorage` under a single versioned key (`fretwork.prefs.v1`). All reads/writes are try/catch-wrapped and fail silently — `localStorage` is unavailable inside the Claude.ai artifact sandbox this was prototyped in, so persistence simply no-ops there; it activates for real once deployed to actual static hosting.
 
 ## Distribution & business context
 
@@ -155,7 +156,7 @@ Captured so they don't get lost. None of these are committed to; each needs a de
 - **First-run instrument picker (idea)**: instead of assuming mandolin for everyone (see **Mandolin as default instrument** above), show a one-time page right after the launch splash with big, thumb-sized buttons for each instrument (Guitar, Mandolin, Ukulele, Banjo). Tapping one saves it as the instrument and drops the user onto the fretboard; the instrument can still be changed later from the ••• sheet as today. Things to resolve before building:
   - **Detecting "first run."** Preferences are written to `fretwork.prefs.v1` as soon as the app mounts, so "no saved prefs" has to be checked before that first write (or tracked with an explicit flag such as `hasChosenInstrument`). Existing users, who already have saved prefs, should skip it.
   - **Skipping.** Whether there's a "skip" that falls back to mandolin, or the choice is required (it's a single tap either way).
-  - **Visuals.** Text-only buttons vs. small instrument silhouettes; silhouettes read faster but are new art, and must work in both themes.
+  - **Visuals.** Text-only buttons vs. small instrument silhouettes; silhouettes read faster but are new art, and must work in both themes. (Shipped text-only; icons are on the roadmap under Later.)
   - **Tuning.** Probably not asked here (the default tuning per instrument is fine; tuning stays in the ••• sheet), so the page stays a single question.
   - **Order with onboarding.** The "tap a fret to start a box" tooltip should appear after the picker, not on top of it.
   - **Instrument list growth.** Four buttons fit a phone screen comfortably; if 4-string banjos or other instruments are added, the page needs a layout that still fits without scrolling.
@@ -242,6 +243,20 @@ Spec for the roadmap item "Share the app with a QR code" (idea write-up in PR #2
   - Anything else: "Open your browser menu and choose Install app or Add to Home screen."
   
   Any button saves `installHintSeen` in `fretwork.prefs.v1`, so it never shows again, even on a second scan. Normal visitors (no `?from=qr`) never see it.
-- **Order with onboarding**: the fret-box tooltip waits until the install hint is dismissed, so a new user sees one thing at a time. When the **First-run instrument picker** is built, it should come before both.
+- **Order with onboarding**: the fret-box tooltip waits until the install hint is dismissed, so a new user sees one thing at a time. The **First-run welcome and instrument picker** comes before both.
 - **Code**: `src/share.jsx` (QR, share view, install hint, arrival detection); wiring in `src/fretwork.jsx`.
 - **Not done / open**: no in-app analytics on how many people arrive by QR (none exist anywhere in the app). Not yet tested on a real iPhone and Android phone.
+
+### First-run welcome and instrument picker (built, Dec 2026)
+
+Spec for the roadmap item "First-run instrument picker", plus a welcome screen iván asked for in front of it. Goal: a new player (often a friend who just scanned a share QR) gets one friendly screen that says what this is, picks their instrument with one tap, and lands on their instrument's fretboard instead of everyone getting a mandolin.
+
+- **Who sees it**: only first runs, meaning nothing saved under `fretwork.prefs.v1` when the app loads (checked before the first write). Existing users, who already have saved prefs, never see it. Finishing it saves `onboarded: true`. If storage is unavailable it shows on every load, which only affects sandboxes.
+- **Step 1, welcome**: full screen, in the current theme. The Fretwork mark (large, in brass), the name, and one line on what it does: "See any scale on the fretboard, drawn from the player's point of view." Under that a small row of sticker-style badges, slightly tilted, in the chord palette's colors: **Made in Seattle**, **Ethically sourced**, **No robots were harmed**, **Small batch**. They're decoration (not buttons) and wrap to two rows on a phone. One **Get started** button at the bottom, in thumb reach.
+- **Step 2, instrument picker**: "What do you play?" with four big square buttons in a 2×2 grid, each showing only the instrument's name (iván, Dec 2026: no tuning or string count, it's a first impression). Instrument silhouettes were tried and deferred (see **Instrument icons on the picker** in the roadmap). Tapping one saves the instrument with its default tuning and drops the player on the fretboard. A line under the buttons says it can be changed later from •••. A small **Back** returns to the welcome.
+- **Skipping** (decided): no skip. It's one tap either way, and a skip would just bring back the mandolin-for-everyone default this replaces. Mandolin stays the fallback for anyone who has never been asked (prefs from before this shipped).
+- **Tuning**: not asked; the instrument's first tuning is used and the tuning stays in the ••• sheet, so the page stays a single question.
+- **Order with the other first-run things**: welcome → picker → install hint (only for `?from=qr` arrivals not already in the installed app) → "tap a fret" tooltip. One at a time; each waits for the one before it. A friend arriving by QR therefore sees the welcome first, then the install hint once they're on the neck.
+- **Instrument list growth**: the buttons sit in a 2×2 grid on phones; a fifth or sixth instrument fits as a third row without scrolling down to ~600px tall screens.
+- **Code**: `src/welcome.jsx` (both steps); wiring in `src/fretwork.jsx`.
+- **Not done / open**: badge wording is iván's ask and can change freely. Not yet tried on a real phone.
