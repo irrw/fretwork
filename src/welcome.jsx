@@ -11,7 +11,7 @@ const MONO = "'IBM Plex Mono', monospace";
 // Decoration only. Each gets a tilt and a color from the chord palette.
 const BADGES = [
   { text: "Made in Seattle", tilt: -4, hue: "I" },
-  { text: "Ethically sourced notes", tilt: 3, hue: "IV" },
+  { text: "Ethically sourced", tilt: 3, hue: "IV" },
   { text: "No robots were harmed", tilt: -2, hue: "V" },
   { text: "Small batch", tilt: 5, hue: "ii" },
 ];
@@ -113,7 +113,7 @@ export function FirstRun({ colors: c, logoUrl, instruments, onPick }) {
             </div>
             <div style={{ fontSize: 32, fontWeight: 600, letterSpacing: "-0.01em" }}>Fretwork</div>
             <div style={{ fontSize: 16, lineHeight: 1.5, color: c.text, opacity: 0.9, maxWidth: 320 }}>
-              Scales and box shapes on your own neck, drawn the way you see it when you play.
+              See any scale on the fretboard, drawn from the player's point of view.
             </div>
             <div
               aria-label="Badges"
