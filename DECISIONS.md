@@ -26,7 +26,7 @@ The ranked view of everything open below. Details for each item live in **Follow
 
 5. **Neck length past 15 frets**: per-instrument fret-count research, then a pagination design. Also unblocks banjo's 22-fret neck.
 6. **Share via QR code**: small, and it directly serves the word-of-mouth distribution model. See **Share the app with a QR code**.
-7. **First-run instrument picker**: replaces the mandolin-for-everyone default now that there are four instruments.
+7. **First-run welcome and instrument picker** (built, Dec 2026, on top of the QR share PR): replaces the mandolin-for-everyone default now that there are four instruments. See **First-run welcome and instrument picker**.
 8. **Custom tunings**: needs an octave per string to work with the scale loop (#29 added `octaves` per tuning), so the input has to ask for or infer one.
 
 **Later** (ideas that need a design pass, or wait on usage):
@@ -64,7 +64,7 @@ The ranked view of everything open below. Details for each item live in **Follow
 
 ## Persistence
 
-Settings (instrument, tuning, root, scale, label mode, theme, hidden-scale list, double-stop mode, and the onboarding tooltip's don't-show-again flag) persist via `localStorage` under a single versioned key (`fretwork.prefs.v1`). All reads/writes are try/catch-wrapped and fail silently — `localStorage` is unavailable inside the Claude.ai artifact sandbox this was prototyped in, so persistence simply no-ops there; it activates for real once deployed to actual static hosting.
+Settings (instrument, tuning, root, scale, label mode, theme, hidden-scale list, double-stop mode, the onboarding tooltip's don't-show-again flag, the install hint's `installHintSeen`, and the first-run `onboarded` flag) persist via `localStorage` under a single versioned key (`fretwork.prefs.v1`). All reads/writes are try/catch-wrapped and fail silently — `localStorage` is unavailable inside the Claude.ai artifact sandbox this was prototyped in, so persistence simply no-ops there; it activates for real once deployed to actual static hosting.
 
 ## Distribution & business context
 
@@ -241,6 +241,20 @@ Spec for the roadmap item "Share the app with a QR code" (idea write-up in PR #2
   - Anything else: "Open your browser menu and choose Install app or Add to Home screen."
   
   Any button saves `installHintSeen` in `fretwork.prefs.v1`, so it never shows again, even on a second scan. Normal visitors (no `?from=qr`) never see it.
-- **Order with onboarding**: the fret-box tooltip waits until the install hint is dismissed, so a new user sees one thing at a time. When the **First-run instrument picker** is built, it should come before both.
+- **Order with onboarding**: the fret-box tooltip waits until the install hint is dismissed, so a new user sees one thing at a time. The **First-run welcome and instrument picker** comes before both.
 - **Code**: `src/share.jsx` (QR, share view, install hint, arrival detection); wiring in `src/fretwork.jsx`.
 - **Not done / open**: no in-app analytics on how many people arrive by QR (none exist anywhere in the app). Not yet tested on a real iPhone and Android phone.
+
+### First-run welcome and instrument picker (built, Dec 2026)
+
+Spec for the roadmap item "First-run instrument picker", plus a welcome screen iván asked for in front of it. Goal: a new player (often a friend who just scanned a share QR) gets one friendly screen that says what this is, picks their instrument with one tap, and lands on their own neck instead of everyone's being a mandolin.
+
+- **Who sees it**: only first runs, meaning nothing saved under `fretwork.prefs.v1` when the app loads (checked before the first write). Existing users, who already have saved prefs, never see it. Finishing it saves `onboarded: true`. If storage is unavailable it shows on every load, which only affects sandboxes.
+- **Step 1, welcome**: full screen, in the current theme. The Fretwork mark (large, in brass), the name, and one line on what it does: "Scales and box shapes on your own neck, drawn the way you see it when you play." Under that a small row of sticker-style badges, slightly tilted, in the chord palette's colors: **Made in Seattle**, **Ethically sourced notes**, **No robots were harmed**, **Small batch**. They're decoration (not buttons) and wrap to two rows on a phone. One **Get started** button at the bottom, in thumb reach.
+- **Step 2, instrument picker**: "What do you play?" with four big, thumb-sized buttons (Guitar, Mandolin, Ukulele, Banjo), each with its string count and default tuning in mono under the name so the choice reads at a glance. Text only, no silhouettes (no new art; works in both themes). Tapping one saves the instrument with its default tuning and drops the player on the fretboard. A line under the buttons says it can be changed later from •••. A small **Back** returns to the welcome.
+- **Skipping** (decided): no skip. It's one tap either way, and a skip would just bring back the mandolin-for-everyone default this replaces. Mandolin stays the fallback for anyone who has never been asked (prefs from before this shipped).
+- **Tuning**: not asked; the instrument's first tuning is used and the tuning stays in the ••• sheet, so the page stays a single question.
+- **Order with the other first-run things**: welcome → picker → install hint (only for `?from=qr` arrivals not already in the installed app) → "tap a fret" tooltip. One at a time; each waits for the one before it. A friend arriving by QR therefore sees the welcome first, then the install hint once they're on the neck.
+- **Instrument list growth**: the buttons sit in a 2×2 grid on phones; a fifth or sixth instrument fits as a third row without scrolling down to ~600px tall screens.
+- **Code**: `src/welcome.jsx` (both steps); wiring in `src/fretwork.jsx`.
+- **Not done / open**: badge wording is iván's ask and can change freely. Not yet tried on a real phone.

@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X, QrCode, Heart, Coffee } from "lucide-react";
 import { ShareSheet, InstallHint, arrivedFromQr, isStandalone } from "./share";
+import { FirstRun } from "./welcome";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, CHORD_PRESET } from "./doubleStops";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
@@ -214,7 +215,9 @@ export default function Fretwork() {
   // Install hint: once, only for people who arrived by scanning a share QR.
   const [installHintSeen, setInstallHintSeen] = useState(savedPrefs.installHintSeen ?? false);
   const [showInstallHint] = useState(() => arrivedFromQr && !isStandalone() && !(savedPrefs.installHintSeen ?? false));
-  const installHintVisible = showInstallHint && !installHintSeen;
+  // First run: nothing saved yet (checked before the first write below).
+  const [onboarded, setOnboarded] = useState(() => savedPrefs.onboarded ?? Object.keys(savedPrefs).length > 0);
+  const installHintVisible = onboarded && showInstallHint && !installHintSeen;
   const scrollRef = useRef(null);
 
   const c = THEMES[theme];
@@ -287,13 +290,14 @@ export default function Fretwork() {
           dsMarking,
           dontShowFretTip,
           installHintSeen,
+          onboarded,
           loop: { on: loop.on, settings: loop.settings }, // never resumes playing on load
         })
       );
     } catch {
       // ignore — e.g. running inside the Claude artifact sandbox
     }
-  }, [instrumentKey, tuningName, root, scaleName, labelMode, theme, hiddenScales, dsMode, dsChords, dsMarking, dontShowFretTip, installHintSeen, loop.on, loop.settings]);
+  }, [instrumentKey, tuningName, root, scaleName, labelMode, theme, hiddenScales, dsMode, dsChords, dsMarking, dontShowFretTip, installHintSeen, onboarded, loop.on, loop.settings]);
 
   // Scale the fretboard up to fill available vertical space on tall (desktop) viewports.
   // Floored at 1x so phones keep their scroll-based layout, except when the neck is
@@ -632,7 +636,7 @@ export default function Fretwork() {
             {/* Two-step onboarding tooltip: step 1 points at FRET_TIP_TARGET ("start a
                 box"); once that first tap drops an anchor, step 2 points at a nearby
                 fret ("set its width"). One dismissal / don't-show-again covers both. */}
-            {!fretTipDismissed && !dontShowFretTip && !installHintVisible && !hasUsedBox && (
+            {!fretTipDismissed && !dontShowFretTip && onboarded && !installHintVisible && !hasUsedBox && (
               <OnboardingTip
                 fret={FRET_TIP_TARGET}
                 text="Tap a fret to start a box, tap another to set its width"
@@ -642,7 +646,7 @@ export default function Fretwork() {
                 onDismiss={dismissFretTip}
               />
             )}
-            {!fretTipDismissed && !dontShowFretTip && !installHintVisible && selectionStart !== null && !hasSetBoxWidth && (
+            {!fretTipDismissed && !dontShowFretTip && onboarded && !installHintVisible && selectionStart !== null && !hasSetBoxWidth && (
               <OnboardingTip
                 fret={widthTipFret(selectionStart, instrument.frets)}
                 text="Now tap another fret to set the box's width"
@@ -1330,6 +1334,28 @@ export default function Fretwork() {
           )}
         </div>
         </div>
+      )}
+
+      {!onboarded && (
+        <FirstRun
+          colors={c}
+          logoUrl={logoMarkUrl}
+          instruments={Object.entries(INSTRUMENTS).map(([key, ins]) => {
+            const first = Object.values(ins.tunings)[0];
+            return {
+              key,
+              label: ins.label,
+              strings: first.length,
+              // a short string that starts up the neck (banjo's 5th) is written lowercase, as banjo players do
+              tuning: first.map((st) => (typeof st === "string" ? st : st.note.toLowerCase())).join(" "),
+            };
+          })}
+          onPick={(key) => {
+            setInstrumentKey(key);
+            setTuningName(Object.keys(INSTRUMENTS[key].tunings)[0]);
+            setOnboarded(true);
+          }}
+        />
       )}
 
       {!panel && installHintVisible && <InstallHint colors={c} onDone={() => setInstallHintSeen(true)} />}
