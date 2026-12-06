@@ -53,7 +53,22 @@ test("chord labels follow the scale's own notes", () => {
   assert.deepEqual(mixolydian.map((c) => c.label), ["I", "IV", "v", "ii", "vi", "v7"]);
   const minor = buildChords(9, [0, 2, 3, 5, 7, 8, 10]); // A minor
   assert.deepEqual(minor.map((c) => c.label), ["i", "iv", "v", "ii°", "VI", "v7"]);
-  assert.deepEqual(buildChords(0, [0, 2, 4, 7, 9]), []); // pentatonic: no chips
+});
+
+test("pentatonic and blues borrow chips from their parent scale; pairs stay in the scale", () => {
+  const majPent = [0, 2, 4, 7, 9];
+  assert.deepEqual(buildChords(7, majPent).map((c) => c.label), ["I", "IV", "V", "ii", "vi", "V7"]); // G major's
+  assert.deepEqual(buildChords(9, [0, 3, 5, 7, 10]).map((c) => c.label), ["i", "iv", "v", "ii°", "VI", "v7"]); // A minor's
+  assert.deepEqual(buildChords(9, [0, 3, 5, 6, 7, 10]).map((c) => c.label), ["i", "iv", "v", "ii°", "VI", "v7"]); // A blues
+  assert.deepEqual(buildChords(0, [0, 2, 7]), []); // no 3rd at all: no chips
+
+  // C major pentatonic has no F or B, so IV and V share no 3rd/6th pair with it.
+  const pairs = computeDoubleStops({ ...base, intervals: majPent, mode: "both", range: { start: 0, end: 15 }, chordIds: ["I", "IV", "V"] });
+  const pcs = new Set(majPent);
+  for (const p of pairs) assert.ok(pcs.has(p.bottom.pc) && pcs.has(p.top.pc), p.key);
+  const ids = new Set(pairs.flatMap((p) => p.chords.map((c) => c.id)));
+  assert.ok(ids.has("I") && ids.has("IV"));
+  assert.ok(!ids.has("V"));
 });
 
 test("guitar 6ths skip a string, 3rds stay adjacent; offsets come from the tuning", () => {

@@ -8,3 +8,4 @@ dev-dist/
 !.claude/skills/*/screenshots/.gitkeep
 .vercel
 .env*
+ds-gallery/
