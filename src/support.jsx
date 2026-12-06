@@ -3,7 +3,7 @@
 // primary action, a secondary text link, no brass. See DECISIONS.md, "Donations".
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { X, ExternalLink } from "lucide-react";
+import { X, Info } from "lucide-react";
 import { overlayColors, TYPE, RADIUS, SPACE, MOTION } from "./design";
 
 export const SUPPORT_LABEL = "Buy me some strings";
@@ -104,7 +104,7 @@ export function SupportModal({ theme, onClose }) {
         </div>
         <div id="support-body" style={{ ...TYPE.body, marginBottom: SPACE.xl }}>
           <p style={{ margin: `0 0 ${SPACE.md}px` }}>
-            Fretwork is free and open-source. No funding, no ads, just a player making a tool.
+            Fretwork is a personal tool, shared freely with the community. No funding, no ads.
           </p>
           <p style={{ margin: 0 }}>
             If it's helped you learn your way around the neck, a set of strings keeps it going.
@@ -127,10 +127,24 @@ export function SupportModal({ theme, onClose }) {
             textDecoration: "none",
           }}
         >
+          <HandHeart size={18} />
           Tip on Ko-fi
-          <ExternalLink size={16} aria-hidden="true" />
           <span style={visuallyHidden}>(opens in a new tab)</span>
         </a>
+        <p
+          style={{
+            ...TYPE.caption,
+            color: c.secondary,
+            margin: `${SPACE.sm}px 0 0`,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: SPACE.xs,
+          }}
+        >
+          <Info size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+          Ko-fi takes card or PayPal, no account needed.
+        </p>
         <a
           href={SPONSORS_URL}
           target="_blank"
@@ -138,7 +152,7 @@ export function SupportModal({ theme, onClose }) {
           style={{
             ...TYPE.label,
             height: SPACE.tap,
-            marginTop: SPACE.xs,
+            marginTop: SPACE.sm,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -150,9 +164,6 @@ export function SupportModal({ theme, onClose }) {
           Sponsor on GitHub instead
           <span style={visuallyHidden}>(opens in a new tab)</span>
         </a>
-        <p style={{ ...TYPE.caption, color: c.secondary, margin: `${SPACE.sm}px 0 0`, textAlign: "center" }}>
-          Ko-fi takes card or PayPal, no account needed.
-        </p>
       </div>
     </div>,
     document.body
@@ -167,3 +178,16 @@ const visuallyHidden = {
   clip: "rect(0 0 0 0)",
   whiteSpace: "nowrap",
 };
+
+// Hand holding a heart (Lucide "hand-heart", ISC license). Inlined because the
+// pinned lucide-react predates it.
+function HandHeart({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16" />
+      <path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" />
+      <path d="m2 15 6 6" />
+      <path d="M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z" />
+    </svg>
+  );
+}
