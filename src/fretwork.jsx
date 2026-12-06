@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X, QrCode, Heart } from "lucide-react";
+import { Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, QrCode, Heart, Compass, Repeat, ChevronDown } from "lucide-react";
 import { ShareSheet, InstallHint, arrivedFromQr, isStandalone } from "./share";
 import { FirstRun } from "./welcome";
 import { SupportModal, SUPPORT_LABEL } from "./support";
 import { primaryButtonStyle } from "./buttons";
+import { overlayColors, TYPE, RADIUS, SPACE } from "./design";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, chordRoles, CHORD_PRESET } from "./doubleStops";
 import { NOTES, SCALES, INSTRUMENTS, tuningStrings } from "./music";
@@ -110,21 +111,24 @@ export default function Fretwork() {
   const [root, setRoot] = useState(savedPrefs.root ?? "C");
   const [scaleName, setScaleName] = useState(savedPrefs.scaleName ?? "Major");
   const [labelMode, setLabelMode] = useState(savedPrefs.labelMode ?? "note"); // note | degree | finger
-  const [panel, setPanel] = useState(null); // null | "key" | "more" | "labels" | "loop"
+  const [panel, setPanel] = useState(null); // null | "key" | "more" | "labels" | "loop" | "mode"
   const [theme, setTheme] = useState(savedPrefs.theme ?? "dark");
   const [selectionStart, setSelectionStart] = useState(null); // anchor fret while sizing
   const [activeBox, setActiveBox] = useState(null); // { start, end } or null
   const [hasUsedBox, setHasUsedBox] = useState(false);
   const [hasSetBoxWidth, setHasSetBoxWidth] = useState(false);
   const [selectedStrings, setSelectedStrings] = useState([]); // string indices highlighted via the open-string row
-  // Double stops is a mode, entered from the ••• sheet like the scale loop. The
+  // Double stops is a mode, picked from the mode dropdown in the bottom bar like
+  // the scale loop (both can be on together). The
   // interval choice survives turning it off. Older saves kept one dsMode value
   // (off | third | sixth | both); it seeds both fields.
   const legacyDsMode = savedPrefs.dsMode ?? "off";
   const [dsOn, setDsOn] = useState(savedPrefs.dsOn ?? legacyDsMode !== "off");
-  const [dsInterval, setDsInterval] = useState(savedPrefs.dsInterval ?? (legacyDsMode !== "off" ? legacyDsMode : "both")); // third | sixth | both
+  // First time on: 3rds with I, IV and V selected (iván, Dec 2026). After that
+  // the mode remembers the last interval and chips.
+  const [dsInterval, setDsInterval] = useState(savedPrefs.dsInterval ?? (legacyDsMode !== "off" ? legacyDsMode : "third")); // third | sixth | both
   const dsMode = dsOn ? dsInterval : "off";
-  const [dsChords, setDsChords] = useState(savedPrefs.dsChords ?? []); // selected chord chips, e.g. ["I", "IV", "V"]
+  const [dsChords, setDsChords] = useState(savedPrefs.dsChords ?? ["I", "IV", "V"]); // selected chord chips, e.g. ["I", "IV", "V"]
   const [dsMarking, setDsMarking] = useState(savedPrefs.dsMarking ?? "bar"); // bar | capsule (Experimental)
   const [hiddenScales, setHiddenScales] = useState(
     savedPrefs.hiddenScales ?? Object.keys(SCALES).filter((s) => !DEFAULT_VISIBLE_SCALES.includes(s))
@@ -148,6 +152,7 @@ export default function Fretwork() {
   const scrollRef = useRef(null);
 
   const c = THEMES[theme];
+  const oc = overlayColors(theme); // DESIGN.md tokens, for surfaces rebuilt to it
   const instrument = INSTRUMENTS[instrumentKey];
   const tuningNames = Object.keys(instrument.tunings);
   const strings = useMemo(() => tuningStrings(instrument, tuningName), [instrument, tuningName]);
@@ -807,8 +812,8 @@ export default function Fretwork() {
             left: 0,
             right: 0,
             zIndex: 6,
-            background: c.panel,
-            borderTop: `1px solid ${c.panelEdge}`,
+            background: panel === "mode" ? oc.surface : c.panel,
+            borderTop: `1px solid ${panel === "mode" ? oc.rule : c.panelEdge}`,
             // Grow to fit the content; scroll only if it can't fit above the bar.
             maxHeight: "calc(100dvh - 72px - env(safe-area-inset-top))",
             overflowY: "auto",
@@ -817,6 +822,21 @@ export default function Fretwork() {
           }}
         >
         <div style={{ width: "100%", maxWidth: 480, padding: "16px 16px 20px" }}>
+          {panel === "mode" && (
+            <ModeSheet
+              colors={oc}
+              dsOn={dsOn}
+              loopOn={loop.on}
+              onPick={(m) => {
+                if (m === "explore") {
+                  setDsOn(false);
+                  loop.setOn(false);
+                } else if (m === "ds") setDsOn((v) => !v);
+                else loop.setOn((v) => !v);
+                setPanel(null);
+              }}
+            />
+          )}
           {panel === "key" && (
             <div>
               <div
@@ -1125,19 +1145,14 @@ export default function Fretwork() {
                   margin: "14px 0 8px",
                 }}
               >
-                DOUBLE STOPS
+                THEME
               </div>
-              <button
-                onClick={() => {
-                  setDsOn((v) => !v);
-                  setPanel(null);
-                }}
-                aria-pressed={dsOn}
-                style={{ ...pillStyle(dsOn, c), display: "flex", alignItems: "center", gap: 8 }}
-              >
-                <DoubleStopIcon size={14} />
-                Double stops
-              </button>
+              <OptionGrid
+                options={[{ key: "dark", label: "Dark" }, { key: "light", label: "Light" }]}
+                current={theme}
+                onSelect={(t) => setTheme(t)}
+                colors={c}
+              />
 
               <div
                 style={{
@@ -1150,17 +1165,6 @@ export default function Fretwork() {
               >
                 EXPERIMENTAL
               </div>
-              <button
-                onClick={() => {
-                  loop.setOn((v) => !v);
-                  setPanel(null);
-                }}
-                aria-pressed={loop.on}
-                style={{ ...pillStyle(loop.on, c), display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}
-              >
-                <Play size={14} />
-                Scale loop (beta)
-              </button>
               <button
                 onClick={() => setLabelMode((m) => (m === "finger" ? "note" : "finger"))}
                 style={{
@@ -1315,9 +1319,6 @@ export default function Fretwork() {
                 );
               })}
             </div>
-            <button onClick={() => setDsOn(false)} aria-label="Turn off double stops" style={{ ...roundBtn(c), flexShrink: 0 }}>
-              <X size={14} />
-            </button>
           </div>
         </div>
       )}
@@ -1381,35 +1382,29 @@ export default function Fretwork() {
             >
               <SlidersHorizontal size={14} />
             </button>
-            <button onClick={() => loop.setOn(false)} aria-label="Turn off scale loop" style={roundBtn(c)}>
-              <X size={14} />
-            </button>
           </div>
         </div>
       )}
 
-      {/* Bottom control bar */}
+      {/* Bottom bar (DESIGN.md tier 2): key, mode dropdown, labels, •••. */}
       <div
+        className="fw-bar"
         style={{
           display: "flex",
           justifyContent: "center",
-          padding: "10px 12px",
-          paddingBottom: "calc(10px + env(safe-area-inset-bottom))",
-          borderTop: `1px solid ${c.panelEdge}`,
-          background: c.panel,
+          padding: `${SPACE.sm}px ${SPACE.md}px`,
+          paddingBottom: `calc(${SPACE.sm}px + env(safe-area-inset-bottom))`,
+          borderTop: `1px solid ${oc.rule}`,
+          background: oc.page,
           position: "relative",
           zIndex: 6,
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            width: "100%",
-            maxWidth: 480,
-          }}
-        >
+        <style>{`
+          @media (max-width: 359px) { .fw-bar .fw-mode-label { display: none; } }
+          @media (max-width: 399px) { .fw-bar .fw-mode-label-long { display: none; } }
+        `}</style>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", maxWidth: 480 }}>
           <div
             aria-hidden="true"
             title="Fretwork"
@@ -1417,7 +1412,8 @@ export default function Fretwork() {
               width: 22,
               height: 22,
               flexShrink: 0,
-              backgroundColor: c.root,
+              marginRight: 2,
+              backgroundColor: oc.ink,
               WebkitMaskImage: `url(${logoMarkUrl})`,
               maskImage: `url(${logoMarkUrl})`,
               WebkitMaskRepeat: "no-repeat",
@@ -1428,51 +1424,23 @@ export default function Fretwork() {
               maskSize: "contain",
             }}
           />
-          <Chip
-            label={`${root} · ${scaleName}`}
-            active={panel === "key"}
-            onClick={() => togglePanel("key")}
-            accent
-            colors={c}
-          />
+          <BarChip colors={oc} active={panel === "key"} onClick={() => togglePanel("key")} shrink>
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{`${root} · ${scaleName}`}</span>
+          </BarChip>
+          <ModeChip colors={oc} dsOn={dsOn} loopOn={loop.on} active={panel === "mode"} onClick={() => togglePanel("mode")} />
           <div style={{ flex: 1 }} />
-          <LabelModeButton labelMode={labelMode} active={panel === "labels"} onClick={() => togglePanel("labels")} colors={c} />
-          <button
-            onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-            style={{
-              flexShrink: 0,
-              width: 32,
-              height: 32,
-              borderRadius: "50%",
-              border: `1px solid ${c.panelEdge}`,
-              background: "transparent",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: c.text,
-            }}
+          <BarChip
+            colors={oc}
+            active={panel === "labels"}
+            onClick={() => togglePanel("labels")}
+            icon
+            ariaLabel={`Labels: ${LABEL_MODES.find((m) => m.key === labelMode).label}`}
           >
-            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
-          <button
-            onClick={() => togglePanel("more")}
-            aria-label="More settings"
-            style={{
-              flexShrink: 0,
-              width: 32,
-              height: 32,
-              borderRadius: "50%",
-              border: `1px solid ${panel === "more" ? c.root : c.panelEdge}`,
-              background: panel === "more" ? "rgba(201,151,59,0.12)" : "transparent",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: panel === "more" ? c.root : c.text,
-            }}
-          >
-            <MoreHorizontal size={16} />
-          </button>
+            {React.createElement(LABEL_MODES.find((m) => m.key === labelMode).icon, { size: 18 })}
+          </BarChip>
+          <BarChip colors={oc} active={panel === "more"} onClick={() => togglePanel("more")} icon ariaLabel="More settings">
+            <MoreHorizontal size={18} />
+          </BarChip>
         </div>
       </div>
       </div>
@@ -1722,56 +1690,6 @@ function pillStyle(active, colors) {
   };
 }
 
-function LabelModeButton({ labelMode, active, onClick, colors }) {
-  const current = LABEL_MODES.find((m) => m.key === labelMode);
-  const Icon = current.icon;
-  return (
-    <button
-      onClick={onClick}
-      aria-label="Label mode"
-      style={{
-        flexShrink: 0,
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        padding: "8px 12px",
-        borderRadius: 20,
-        border: `1px solid ${active ? colors.root : colors.panelEdge}`,
-        background: active ? "rgba(201,151,59,0.12)" : "transparent",
-        color: active ? colors.root : colors.text,
-        fontFamily: "'IBM Plex Sans', sans-serif",
-        fontSize: 12,
-        whiteSpace: "nowrap",
-      }}
-    >
-      Labels
-      <Icon size={14} />
-    </button>
-  );
-}
-
-function Chip({ label, onClick, active, accent, mono, colors }) {
-  return (
-    <button
-      onClick={onClick}
-      style={{
-        flexShrink: 0,
-        padding: "8px 12px",
-        borderRadius: 20,
-        border: `1px solid ${active ? colors.root : colors.panelEdge}`,
-        background: active ? "rgba(201,151,59,0.12)" : "transparent",
-        color: accent ? colors.root : colors.text,
-        fontFamily: mono ? "'IBM Plex Mono', monospace" : "'IBM Plex Sans', sans-serif",
-        fontSize: 12,
-        letterSpacing: mono ? "0.04em" : 0,
-        whiteSpace: "nowrap",
-      }}
-    >
-      {label}
-    </button>
-  );
-}
-
 // Mount to the DOM
 import { createRoot } from 'react-dom/client';
 
@@ -1822,4 +1740,104 @@ function roundBtn(colors, accent) {
     background: accent ? colors.root : "transparent",
     color: accent ? colors.rootText : colors.text,
   };
+}
+
+// DESIGN.md bar chip: outlined, ink text, 44px tall. `icon` makes it a 44px
+// square; `shrink` lets it give up width (its text ellipsizes) on narrow phones.
+function BarChip({ colors: oc, active, onClick, icon, shrink, ariaLabel, children }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={ariaLabel}
+      aria-expanded={active}
+      style={{
+        ...TYPE.label,
+        flex: shrink ? "0 1 auto" : "0 0 auto",
+        minWidth: shrink ? 0 : undefined,
+        height: SPACE.tap,
+        width: icon ? SPACE.tap : undefined,
+        padding: icon ? 0 : `0 ${SPACE.md}px`,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: SPACE.xs,
+        borderRadius: RADIUS.full,
+        border: `1px solid ${active ? oc.ink : oc.rule}`,
+        background: "transparent",
+        color: oc.ink,
+        whiteSpace: "nowrap",
+        cursor: "pointer",
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+const MODES = [
+  { key: "explore", label: "Explore", note: "The scale on the neck", Icon: Compass },
+  { key: "ds", label: "Double stops", note: "3rds and 6ths over the scale", Icon: DoubleStopIcon },
+  { key: "loop", label: "Loop playback", short: "Loop", note: "Plays the highlighted notes in order", Icon: Repeat },
+];
+
+// Names the current mode(s). Double stops and Loop can be on together; then the
+// chip shows both icons. Below 400px wide a mode's name hides (its toolbar
+// already says which mode is on), and below 360px Explore's does too, so the
+// key chip keeps room.
+function ModeChip({ colors, dsOn, loopOn, active, onClick }) {
+  const on = MODES.filter((m) => (m.key === "ds" && dsOn) || (m.key === "loop" && loopOn));
+  const shown = on.length ? on : [MODES[0]];
+  const label = shown.map((m) => m.short ?? m.label).join(" + ");
+  return (
+    <BarChip colors={colors} active={active} onClick={onClick} ariaLabel={`Mode: ${label}`}>
+      {shown.map(({ key, Icon }) => (
+        <Icon key={key} size={16} />
+      ))}
+      {on.length < 2 && <span className={on.length ? "fw-mode-label fw-mode-label-long" : "fw-mode-label"}>{label}</span>}
+      <ChevronDown size={14} aria-hidden="true" />
+    </BarChip>
+  );
+}
+
+// Mode menu (DESIGN.md tier 3): Explore turns both modes off; Double stops and
+// Loop playback each toggle. Closes on any pick.
+function ModeSheet({ colors: oc, dsOn, loopOn, onPick }) {
+  const isOn = { explore: !dsOn && !loopOn, ds: dsOn, loop: loopOn };
+  return (
+    <div role="menu" aria-label="Mode" style={{ color: oc.ink }}>
+      <h2 style={{ ...TYPE.title, margin: `0 0 ${SPACE.md}px` }}>Mode</h2>
+      {MODES.map(({ key, label, note }) => {
+        const sel = isOn[key];
+        return (
+          <button
+            key={key}
+            role="menuitemcheckbox"
+            aria-checked={sel}
+            onClick={() => onPick(key)}
+            style={{
+              width: "100%",
+              minHeight: 56,
+              display: "flex",
+              alignItems: "center",
+              gap: SPACE.md,
+              textAlign: "left",
+              padding: `${SPACE.sm}px ${SPACE.md + 2}px`,
+              marginBottom: 6,
+              borderRadius: RADIUS.md,
+              border: `1px solid ${sel ? oc.accent : oc.rule}`,
+              background: sel ? oc.accent : "transparent",
+              color: sel ? oc["on-accent"] : oc.ink,
+              cursor: "pointer",
+            }}
+          >
+            <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+              <span style={{ ...TYPE.label, fontSize: 16 }}>{label}</span>
+              <span style={{ ...TYPE.body, fontSize: 13, lineHeight: 1.4, color: sel ? oc["on-accent"] : oc.secondary }}>{note}</span>
+            </span>
+            {sel && <Check size={18} aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </div>
+  );
 }

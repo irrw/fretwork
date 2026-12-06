@@ -13,7 +13,7 @@ A mobile-first scale and fingering visualizer for mandolin, guitar, ukulele, and
 - Notes outside the focused box/strings fade so the focus area stands out
 - Diatonic double-stop overlay (thirds and sixths) within the focus area
 - Label modes: note names and intervals (scale degrees), plus an experimental finger-position mode
-- Scale loop (beta, under Experimental in the ••• sheet): plays the scale in the focus area at a set tempo with a click, lighting up each note as it sounds; tap a note to hear it
+- Scale loop (beta, from the mode dropdown in the bottom bar): plays the scale in the focus area at a set tempo with a click, lighting up each note as it sounds; tap a note to hear it
 - Dark and light themes
 - Two-step onboarding tooltip for box selection (with "don't show this again")
 - Persistent settings (localStorage)
