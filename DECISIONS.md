@@ -286,3 +286,17 @@ Spec for the roadmap item "First-run instrument picker", plus a welcome screen i
 - It replaces the single-chip role marking (chord root filled, 3rd ringed, 5th plain): every chord tone on a drawn pair is now filled, with one chip or several.
 - The **key root keeps an outer ring** when it's chord-filled, so it still stands out (DESIGN.md: root and other scale notes differ by fill vs ring, never by hue alone). A key root that isn't on a drawn pair stays plain brass.
 - Notes not on a drawn chord pair keep the normal teal ring. `chordFills` in `src/doubleStops.js` builds the fills; the matrix test checks that filled notes are exactly the ends of chord pairs.
+
+## DESIGN.md audit of overlays (Dec 2026)
+
+iván asked for the Critique gate on every remaining dialog, sheet and menu (Dec 6 2026), kept as a list to check off case by case. Light and dark contact sheets were taken on Dec 6. The coaching surfaces (coach mark, install hint) were fixed first; the rest is open.
+
+- [x] **Coach mark ("Tap a fret")**: glow shadow, brass Dismiss, 11–12px text, stayed visible when a sheet opened. Now a quiet card (surface, rule hairline, no shadow), 14px text, 44px checkbox row and a "Got it" text button, hidden while any sheet or dialog is open.
+- [x] **Install hint**: glow shadow, small "Got it". Now the same card with a Newsreader title, 44px buttons, and ink Install as the one primary when the browser offers an install prompt.
+- [ ] **Key and scale sheet**: brass selected pills, ALL-CAPS mono "ROOT" / "SCALES", pills ~36px. Fix: ink-filled selection, sentence-case Plex labels, 44px pills.
+- [ ] **Labels sheet**: brass border and check on the selected row. Fix: ink-filled row like the Mode sheet.
+- [ ] **••• sheet**: Share and Buy me some strings are two equal brass CTAs (hard bans 1 and 2); caps labels; brass pills. Fix: Share as a text row, support as one secondary row, ink pills.
+- [ ] **Loop settings sheet**: caps labels, brass pills, help text in Plex Mono (a third typeface). Fix: same pill and label fix, help text in Plex Sans.
+- [ ] **Share screen**: brass Copy link, 36px close, URL in mono. Fix: ink button, 44px close, Plex Sans URL.
+- [ ] **Welcome and instrument picker**: brass glow behind the logo, brass Get started, titles in Plex instead of Newsreader, always dark. The mono ALL-CAPS badges conflict with DESIGN.md but were iván's ask, so they need his call.
+- [ ] **Mode toolbars (tier 2)**: brass Play button, 32px round buttons, panel color differs from the page.

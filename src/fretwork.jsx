@@ -4,7 +4,7 @@ import { ShareSheet, InstallHint, arrivedFromQr, isStandalone } from "./share";
 import { FirstRun } from "./welcome";
 import { SupportModal, SUPPORT_LABEL } from "./support";
 import { primaryButtonStyle } from "./buttons";
-import { overlayColors, TYPE, RADIUS, SPACE } from "./design";
+import { overlayColors, TYPE, RADIUS, SPACE, coachCard, textButton } from "./design";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, chordFills, CHORD_PRESET } from "./doubleStops";
 import { NOTES, SCALES, INSTRUMENTS, tuningStrings } from "./music";
@@ -563,21 +563,21 @@ export default function Fretwork() {
             {/* Two-step onboarding tooltip: step 1 points at FRET_TIP_TARGET ("start a
                 box"); once that first tap drops an anchor, step 2 points at a nearby
                 fret ("set its width"). One dismissal / don't-show-again covers both. */}
-            {!fretTipDismissed && !dontShowFretTip && onboarded && !installHintVisible && !dialogOpen && !hasUsedBox && (
+            {!fretTipDismissed && !dontShowFretTip && onboarded && !installHintVisible && !dialogOpen && !panel && !hasUsedBox && (
               <OnboardingTip
                 fret={FRET_TIP_TARGET}
                 text="Tap a fret to start a box, tap another to set its width"
-                colors={c}
+                colors={oc}
                 checked={fretTipCheckbox}
                 onCheck={setFretTipCheckbox}
                 onDismiss={dismissFretTip}
               />
             )}
-            {!fretTipDismissed && !dontShowFretTip && onboarded && !installHintVisible && !dialogOpen && selectionStart !== null && !hasSetBoxWidth && (
+            {!fretTipDismissed && !dontShowFretTip && onboarded && !installHintVisible && !dialogOpen && !panel && selectionStart !== null && !hasSetBoxWidth && (
               <OnboardingTip
                 fret={widthTipFret(selectionStart, instrument.frets)}
                 text="Now tap another fret to set the box's width"
-                colors={c}
+                colors={oc}
                 checked={fretTipCheckbox}
                 onCheck={setFretTipCheckbox}
                 onDismiss={dismissFretTip}
@@ -1243,7 +1243,7 @@ export default function Fretwork() {
         />
       )}
 
-      {!panel && installHintVisible && <InstallHint colors={c} onDone={() => setInstallHintSeen(true)} />}
+      {!panel && installHintVisible && <InstallHint theme={theme} onDone={() => setInstallHintSeen(true)} />}
 
       {/* Double stops toolbar: only while the mode is on */}
       {dsOn && (
@@ -1613,44 +1613,47 @@ function widthTipFret(anchor, frets) {
   return anchor + 2 <= frets - 2 ? anchor + 2 : anchor - 2;
 }
 
-function OnboardingTip({ fret, text, colors, checked, onCheck, onDismiss }) {
+// "Tap a fret" coach mark (DESIGN.md tier 3): a quiet card pointing at a fret.
+// It hides while any sheet or dialog is open (one overlay at a time).
+function OnboardingTip({ fret, text, colors: oc, checked, onCheck, onDismiss }) {
   return (
     <div
+      role="dialog"
+      aria-label="Tip"
       style={{
+        ...coachCard(oc),
         position: "absolute",
         left: 6,
-        top: OPEN_H + NUT_H + (fret - 1) * ROW_H + ROW_H / 2 - 20,
-        width: 190,
+        top: OPEN_H + NUT_H + (fret - 1) * ROW_H + ROW_H / 2 - 24,
+        width: 232,
         zIndex: 4,
-        background: colors.panel,
-        border: `1px solid ${colors.panelEdge}`,
-        borderRadius: 10,
-        boxShadow: `0 0 20px 3px ${colors.glow}`,
-        padding: "10px 12px 12px",
+        padding: `${SPACE.md}px ${SPACE.lg}px ${SPACE.sm}px`,
       }}
     >
+      {/* pointer: a rotated square in the card's colors */}
       <div
         style={{
           position: "absolute",
           left: -6,
-          top: 20,
+          top: 18,
           width: 11,
           height: 11,
-          background: colors.panel,
-          borderLeft: `1px solid ${colors.panelEdge}`,
-          borderBottom: `1px solid ${colors.panelEdge}`,
+          background: oc.surface,
+          borderLeft: `1px solid ${oc.rule}`,
+          borderBottom: `1px solid ${oc.rule}`,
           transform: "rotate(45deg)",
         }}
       />
-      <div style={{ fontSize: 12, color: colors.text, lineHeight: 1.4, marginBottom: 10 }}>{text}</div>
+      <p style={{ ...TYPE.body, fontSize: 14, lineHeight: 1.45, margin: `0 0 ${SPACE.xs}px` }}>{text}</p>
       <label
         style={{
+          ...TYPE.body,
+          fontSize: 14,
+          minHeight: SPACE.tap,
           display: "flex",
           alignItems: "center",
-          gap: 6,
-          fontSize: 11,
-          color: colors.muted,
-          marginBottom: 10,
+          gap: SPACE.sm,
+          color: oc.secondary,
           cursor: "pointer",
         }}
       >
@@ -1658,13 +1661,15 @@ function OnboardingTip({ fret, text, colors, checked, onCheck, onDismiss }) {
           type="checkbox"
           checked={checked}
           onChange={(e) => onCheck(e.target.checked)}
-          style={{ accentColor: colors.root }}
+          style={{ width: 18, height: 18, margin: 0, accentColor: oc.ink }}
         />
         Don't show this again
       </label>
-      <button onClick={onDismiss} style={{ ...pillStyle(true, colors), width: "100%", textAlign: "center" }}>
-        Dismiss
-      </button>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginRight: -SPACE.md }}>
+        <button onClick={onDismiss} style={textButton(oc)}>
+          Got it
+        </button>
+      </div>
     </div>
   );
 }
