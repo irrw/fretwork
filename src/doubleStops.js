@@ -57,12 +57,27 @@ function midiAt(string, fret) {
   return 12 * (string.octave + 1) + NOTES.indexOf(string.note) + (fret - (string.startFret ?? 0));
 }
 
-// The chords built from a scale's own notes, by stacking every other note.
-// Only seven-note scales have I/IV/V in this sense; others get none.
+// Pentatonic and blues scales are too short to stack 3rds in, so their chips
+// come from the seven-note scale they sit inside: major if the scale has a
+// major 3rd, natural minor if it has a minor 3rd. Pairs still use only the
+// short scale's own notes, so a chord shows just the pairs it shares with it.
+const PARENT_SCALES = {
+  4: [0, 2, 4, 5, 7, 9, 11], // major
+  3: [0, 2, 3, 5, 7, 8, 10], // natural minor
+};
+export function chordScale(intervals) {
+  if (intervals.length === 7) return intervals;
+  const third = intervals.includes(4) ? 4 : intervals.includes(3) ? 3 : null;
+  return third ? PARENT_SCALES[third] : null;
+}
+
+// The chords built from a scale's notes (or its parent's, see above), by
+// stacking every other note.
 // Each chord: { id, label, root, tones: [pc...], roleOf: Map(pc -> "R"|"3"|"5"|"7") }.
 export function buildChords(rootIdx, intervals) {
-  if (intervals.length !== 7) return [];
-  const pcs = intervals.map((iv) => (rootIdx + iv) % 12);
+  const source = chordScale(intervals);
+  if (!source) return [];
+  const pcs = source.map((iv) => (rootIdx + iv) % 12);
   return CHORDS.map(({ id, degree, size }) => {
     const tones = Array.from({ length: size }, (_, k) => pcs[(degree + 2 * k) % 7]);
     const roleOf = new Map(tones.map((pc, k) => [pc, ROLE_NAMES[k]]));

@@ -368,8 +368,8 @@ export default function Fretwork() {
   // counts as selected, open strings included, the same as a 0–15 box; the
   // chord chips are what cut the clutter. A pair only needs one note inside
   // the box; its partner may reach past the edge.
-  // Chord chips exist only for seven-note scales (chords are built from the
-  // scale's own notes).
+  // Chord chips come from the scale's own notes, or for pentatonic and blues
+  // from their parent major/minor scale (see chordScale in doubleStops.js).
   const dsChordList = useMemo(() => buildChords(rootIdx, scale.intervals), [rootIdx, scale]);
   const activeChords = dsChordList.filter((ch) => dsChords.includes(ch.id));
   const doubleStopPairs = useMemo(() => {
