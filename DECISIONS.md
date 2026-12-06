@@ -278,3 +278,10 @@ Spec for the roadmap item "First-run instrument picker", plus a welcome screen i
 - Each mode keeps its own settings (interval and chord chips, tempo and loop settings), as before.
 - **Double stops defaults** (iván, Dec 6 2026, made explicit; was Both with no chips): the first time Double stops turns on, it starts on **3rds** with **I, IV and V** selected. After that it remembers the last interval and chips, so someone who turned chips off isn't reset.
 - Built to DESIGN.md: bar and mode sheet use `src/design.js` tokens (page, rule, ink, ink-filled selected row, 44px targets) and the logo is ink, not brass. The two mode toolbars and the other sheets still use the old palette, including brass on selected pills; they're next to migrate.
+
+## Chord-color fills in Double stops (Dec 2026)
+
+- iván picked this from a mockup on Dec 6 2026 (option A of two; the other filled each note with one "home" chord color and faded the lines between notes). With chord chips on, **both notes of a drawn pair are filled with that pair's chord color**, the same color as its line. A note that sits on pairs of two different chords is **split in half** between them. Lines stay solid.
+- It replaces the single-chip role marking (chord root filled, 3rd ringed, 5th plain): every chord tone on a drawn pair is now filled, with one chip or several.
+- The **key root keeps an outer ring** when it's chord-filled, so it still stands out (DESIGN.md: root and other scale notes differ by fill vs ring, never by hue alone). A key root that isn't on a drawn pair stays plain brass.
+- Notes not on a drawn chord pair keep the normal teal ring. `chordFills` in `src/doubleStops.js` builds the fills; the matrix test checks that filled notes are exactly the ends of chord pairs.

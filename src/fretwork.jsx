@@ -6,7 +6,7 @@ import { SupportModal, SUPPORT_LABEL } from "./support";
 import { primaryButtonStyle } from "./buttons";
 import { overlayColors, TYPE, RADIUS, SPACE } from "./design";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
-import { computeDoubleStops, buildChords, chordRoles, CHORD_PRESET } from "./doubleStops";
+import { computeDoubleStops, buildChords, chordFills, CHORD_PRESET } from "./doubleStops";
 import { NOTES, SCALES, INSTRUMENTS, tuningStrings } from "./music";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
 
@@ -317,17 +317,13 @@ export default function Fretwork() {
     return { color: c.chord[p.chords[0].id], dim: false };
   };
 
-  // One chord picked: notes show their role in it. The chord's root takes the
-  // chord color, its 3rd gets a ring in that color, its 5th stays plain, so the
-  // pair type reads from the notes without badges. The key root stays brass.
-  // Only notes at the end of a drawn pair take a role: a chord tone with no
-  // partner in reach (e.g. one whose partner is an open string outside the
-  // box) stays plain, so every colored note has a line.
-  const singleChord = dsMode !== "off" && activeChords.length === 1 ? activeChords[0] : null;
-  const noteRoles = useMemo(() => chordRoles(doubleStopPairs, singleChord), [doubleStopPairs, singleChord]);
+  // Chord-color fills (DECISIONS.md, "Chord-color fills"): both ends of a drawn
+  // chord pair take its chord color; a note on two chords' pairs is split. The
+  // key root keeps an outer ring so it still reads as the root.
+  const noteFills = useMemo(() => chordFills(doubleStopPairs), [doubleStopPairs]);
   const chordRole = (sIdx, fret) => {
-    const role = noteRoles.get(`${sIdx}:${fret}`);
-    return role ? { role, color: c.chord[singleChord.id] } : null;
+    const ids = noteFills.get(`${sIdx}:${fret}`);
+    return ids ? { colors: ids.map((id) => c.chord[id]) } : null;
   };
 
   // Both ends of a drawn (non-dimmed) double stop stay at full strength.
@@ -1568,9 +1564,16 @@ function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, co
     );
   }
 
-  // Single-chord double stops: chord root filled, chord 3rd ringed (see chordRole).
-  const filled = isRoot || chordRole?.role === "R";
-  const ringed = !isRoot && chordRole?.role === "3";
+  // Double stops chord fill (see chordRole): one color, or a split for two.
+  const chordFill = chordRole?.colors;
+  const filled = isRoot || !!chordFill;
+  const fillBg = chordFill
+    ? chordFill.length === 1
+      ? chordFill[0]
+      : `conic-gradient(${chordFill.map((col, i) => `${col} ${(i * 100) / chordFill.length}% ${((i + 1) * 100) / chordFill.length}%`).join(", ")})`
+    : colors.root;
+  // A chord-filled key root keeps an outer ring, so the root still stands out.
+  const rootRing = isRoot && chordFill ? { boxShadow: `0 0 0 2px ${colors.bg}, 0 0 0 4px ${colors.toneText}` } : null;
 
   let label = note;
   if (labelMode === "degree") {
@@ -1591,9 +1594,10 @@ function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, co
         fontFamily: "'IBM Plex Mono', monospace",
         fontSize: 11,
         fontWeight: filled ? 700 : 500, // bold so the label reads against the fill
-        background: isRoot ? colors.root : filled ? chordRole.color : colors.bg,
+        background: filled ? fillBg : colors.bg,
         color: filled ? colors.rootText : colors.toneText,
-        border: filled ? "none" : ringed ? `3px solid ${chordRole.color}` : `1.5px solid ${colors.toneBorder}`,
+        border: filled ? "none" : `1.5px solid ${colors.toneBorder}`,
+        ...rootRing,
         ...fade,
       }}
     >
