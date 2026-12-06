@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { Sun, Moon, Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, X, QrCode, Heart } from "lucide-react";
 import { ShareSheet, InstallHint, arrivedFromQr, isStandalone } from "./share";
 import { FirstRun } from "./welcome";
@@ -141,7 +141,10 @@ export default function Fretwork() {
   const [showInstallHint] = useState(() => arrivedFromQr && !isStandalone() && !(savedPrefs.installHintSeen ?? false));
   // First run: nothing saved yet (checked before the first write below).
   const [onboarded, setOnboarded] = useState(() => savedPrefs.onboarded ?? Object.keys(savedPrefs).length > 0);
-  const installHintVisible = onboarded && showInstallHint && !installHintSeen;
+  // DESIGN.md layering: a dialog is always topmost and the only overlay. While
+  // one is open, coach marks and the install hint stay hidden.
+  const dialogOpen = supportOpen || shareOpen;
+  const installHintVisible = onboarded && showInstallHint && !installHintSeen && !dialogOpen;
   const scrollRef = useRef(null);
 
   const c = THEMES[theme];
@@ -337,6 +340,7 @@ export default function Fretwork() {
     setDsChords((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const isPreset = dsChords.length === CHORD_PRESET.length && CHORD_PRESET.every((id) => dsChords.includes(id));
 
+  const closeSupport = useCallback(() => setSupportOpen(false), []);
   const dismissFretTip = () => {
     setFretTipDismissed(true);
     if (fretTipCheckbox) setDontShowFretTip(true);
@@ -388,7 +392,7 @@ export default function Fretwork() {
       }}
     >
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;700&display=swap');
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         ::-webkit-scrollbar { width: 6px; }
         ::-webkit-scrollbar-thumb { background: ${theme === "dark" ? "#3a332a" : "#cfc2a4"}; border-radius: 3px; }
@@ -558,7 +562,7 @@ export default function Fretwork() {
             {/* Two-step onboarding tooltip: step 1 points at FRET_TIP_TARGET ("start a
                 box"); once that first tap drops an anchor, step 2 points at a nearby
                 fret ("set its width"). One dismissal / don't-show-again covers both. */}
-            {!fretTipDismissed && !dontShowFretTip && onboarded && !installHintVisible && !hasUsedBox && (
+            {!fretTipDismissed && !dontShowFretTip && onboarded && !installHintVisible && !dialogOpen && !hasUsedBox && (
               <OnboardingTip
                 fret={FRET_TIP_TARGET}
                 text="Tap a fret to start a box, tap another to set its width"
@@ -568,7 +572,7 @@ export default function Fretwork() {
                 onDismiss={dismissFretTip}
               />
             )}
-            {!fretTipDismissed && !dontShowFretTip && onboarded && !installHintVisible && selectionStart !== null && !hasSetBoxWidth && (
+            {!fretTipDismissed && !dontShowFretTip && onboarded && !installHintVisible && !dialogOpen && selectionStart !== null && !hasSetBoxWidth && (
               <OnboardingTip
                 fret={widthTipFret(selectionStart, instrument.frets)}
                 text="Now tap another fret to set the box's width"
@@ -1473,7 +1477,7 @@ export default function Fretwork() {
       </div>
       </div>
       {shareOpen && <ShareSheet colors={c} onClose={() => setShareOpen(false)} />}
-      {supportOpen && <SupportModal colors={c} onClose={() => setSupportOpen(false)} />}
+      {supportOpen && <SupportModal theme={theme} onClose={closeSupport} />}
     </div>
   );
 }
