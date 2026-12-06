@@ -124,9 +124,11 @@ export default function Fretwork() {
   // (off | third | sixth | both); it seeds both fields.
   const legacyDsMode = savedPrefs.dsMode ?? "off";
   const [dsOn, setDsOn] = useState(savedPrefs.dsOn ?? legacyDsMode !== "off");
-  const [dsInterval, setDsInterval] = useState(savedPrefs.dsInterval ?? (legacyDsMode !== "off" ? legacyDsMode : "both")); // third | sixth | both
+  // First time on: 3rds with I, IV and V selected (iván, Dec 2026). After that
+  // the mode remembers the last interval and chips.
+  const [dsInterval, setDsInterval] = useState(savedPrefs.dsInterval ?? (legacyDsMode !== "off" ? legacyDsMode : "third")); // third | sixth | both
   const dsMode = dsOn ? dsInterval : "off";
-  const [dsChords, setDsChords] = useState(savedPrefs.dsChords ?? []); // selected chord chips, e.g. ["I", "IV", "V"]
+  const [dsChords, setDsChords] = useState(savedPrefs.dsChords ?? ["I", "IV", "V"]); // selected chord chips, e.g. ["I", "IV", "V"]
   const [dsMarking, setDsMarking] = useState(savedPrefs.dsMarking ?? "bar"); // bar | capsule (Experimental)
   const [hiddenScales, setHiddenScales] = useState(
     savedPrefs.hiddenScales ?? Object.keys(SCALES).filter((s) => !DEFAULT_VISIBLE_SCALES.includes(s))
