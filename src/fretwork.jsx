@@ -5,27 +5,11 @@ import { FirstRun } from "./welcome";
 import { SupportModal, SUPPORT_LABEL } from "./support";
 import { primaryButtonStyle } from "./buttons";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
-import { computeDoubleStops, buildChords, CHORD_PRESET } from "./doubleStops";
+import { computeDoubleStops, buildChords, chordRoles, CHORD_PRESET } from "./doubleStops";
+import { NOTES, SCALES, INSTRUMENTS, tuningStrings } from "./music";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
 
-// ---------- Music data ----------
-const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-
-const SCALES = {
-  "Major": { intervals: [0, 2, 4, 5, 7, 9, 11], degrees: ["1", "2", "3", "4", "5", "6", "7"] },
-  "Dorian": { intervals: [0, 2, 3, 5, 7, 9, 10], degrees: ["1", "2", "b3", "4", "5", "6", "b7"] },
-  "Phrygian": { intervals: [0, 1, 3, 5, 7, 8, 10], degrees: ["1", "b2", "b3", "4", "5", "b6", "b7"] },
-  "Lydian": { intervals: [0, 2, 4, 6, 7, 9, 11], degrees: ["1", "2", "3", "#4", "5", "6", "7"] },
-  "Mixolydian": { intervals: [0, 2, 4, 5, 7, 9, 10], degrees: ["1", "2", "3", "4", "5", "6", "b7"] },
-  "Minor": { intervals: [0, 2, 3, 5, 7, 8, 10], degrees: ["1", "2", "b3", "4", "5", "b6", "b7"] },
-  "Locrian": { intervals: [0, 1, 3, 5, 6, 8, 10], degrees: ["1", "b2", "b3", "4", "b5", "b6", "b7"] },
-  "Major Pentatonic": { intervals: [0, 2, 4, 7, 9], degrees: ["1", "2", "3", "5", "6"] },
-  "Minor Pentatonic": { intervals: [0, 3, 5, 7, 10], degrees: ["1", "b3", "4", "5", "b7"] },
-  "Blues": { intervals: [0, 3, 5, 6, 7, 10], degrees: ["1", "b3", "4", "b5", "5", "b7"] },
-  "Harmonic Minor": { intervals: [0, 2, 3, 5, 7, 8, 11], degrees: ["1", "2", "b3", "4", "5", "b6", "7"] },
-  "Melodic Minor": { intervals: [0, 2, 3, 5, 7, 9, 11], degrees: ["1", "2", "b3", "4", "5", "6", "7"] },
-};
-
+// ---------- Music data (notes, scales, instruments: see music.js) ----------
 const LABEL_MODES = [
   { key: "note", label: "Notes", icon: Music2 },
   { key: "degree", label: "Interval", icon: Ruler },
@@ -35,68 +19,6 @@ const LABEL_MODES = [
 // menu) and deliberately left out of the primary Labels menu until its
 // per-instrument fingering logic is correct.
 const PRIMARY_LABEL_MODES = LABEL_MODES.filter((m) => m.key !== "finger");
-
-const INSTRUMENTS = {
-  guitar: {
-    label: "Guitar",
-    frets: 15,
-    inlays: [3, 5, 7, 9, 12, 15], // position-marker dots; 12 is drawn as a double dot
-    tunings: {
-      "Standard": ["E", "A", "D", "G", "B", "E"], // low -> high, left -> right
-      "Drop D": ["D", "A", "D", "G", "B", "E"],
-      "Open G": ["D", "G", "D", "G", "B", "D"],
-      "Open D": ["D", "A", "D", "F#", "A", "D"],
-      "DADGAD": ["D", "A", "D", "G", "A", "D"],
-    },
-    // Octave of each open string, low -> high, so the scale loop can sound real
-    // pitches (tunings themselves are pitch classes only). Per tuning; "default"
-    // covers any tuning not listed.
-    octaves: { default: [2, 2, 3, 3, 3, 4] }, // E2 A2 D3 G3 B3 E4 (all five tunings)
-  },
-  mandolin: {
-    label: "Mandolin",
-    frets: 15,
-    inlays: [3, 5, 7, 10, 12, 15],
-    tunings: {
-      "Standard (GDAE)": ["G", "D", "A", "E"],
-      "Cross (AEAE)": ["A", "E", "A", "E"],
-    },
-    octaves: { default: [3, 4, 4, 5] }, // G3 D4 A4 E5 / A3 E4 A4 E5
-  },
-  ukulele: {
-    label: "Ukulele",
-    frets: 15,
-    inlays: [5, 7, 10, 12, 15],
-    tunings: {
-      "Standard (GCEA)": ["G", "C", "E", "A"],
-      "Baritone (DGBE)": ["D", "G", "B", "E"],
-    },
-    // Standard is re-entrant (G4 C4 E4 A4): left-to-right isn't low-to-high pitch.
-    octaves: { default: [4, 4, 4, 4], "Baritone (DGBE)": [3, 3, 3, 4] },
-  },
-  banjo: {
-    label: "Banjo",
-    frets: 15,
-    inlays: [3, 5, 7, 10, 12, 15],
-    // 5-string banjo: the short 5th (drone) string sits on the bass side, so it's
-    // leftmost in the player's view even though it's pitched high, and it starts
-    // at the 5th fret instead of the nut. A string can be a plain note name or
-    // { note, startFret } for a string like this.
-    tunings: {
-      "Open G (gDGBD)": [{ note: "G", startFret: 5 }, "D", "G", "B", "D"],
-      "Double C (gCGCD)": [{ note: "G", startFret: 5 }, "C", "G", "C", "D"],
-      "Sawmill (gDGCD)": [{ note: "G", startFret: 5 }, "D", "G", "C", "D"],
-      "Open D (f#DF#AD)": [{ note: "F#", startFret: 5 }, "D", "F#", "A", "D"],
-      "Drop C (gCGBD)": [{ note: "G", startFret: 5 }, "C", "G", "B", "D"],
-    },
-    // The 5th string's octave is that of its own open note (g4, sounding at fret 5).
-    octaves: {
-      default: [4, 3, 3, 3, 4], // g4 D3 G3 B3 D4
-      "Double C (gCGCD)": [4, 3, 3, 4, 4],
-      "Sawmill (gDGCD)": [4, 3, 3, 4, 4],
-    },
-  },
-};
 
 const DEFAULT_VISIBLE_SCALES = ["Major", "Dorian", "Minor", "Major Pentatonic", "Minor Pentatonic", "Blues", "Mixolydian"];
 // (box width is now user-chosen, see selectionStart/activeBox below)
@@ -225,14 +147,7 @@ export default function Fretwork() {
   const c = THEMES[theme];
   const instrument = INSTRUMENTS[instrumentKey];
   const tuningNames = Object.keys(instrument.tunings);
-  const strings = useMemo(() => {
-    const name = instrument.tunings[tuningName] ? tuningName : tuningNames[0];
-    const octaves = instrument.octaves[name] || instrument.octaves.default;
-    return instrument.tunings[name].map((st, i) => ({
-      ...(typeof st === "string" ? { note: st, startFret: 0 } : st),
-      octave: octaves[i],
-    }));
-  }, [instrument, tuningName]);
+  const strings = useMemo(() => tuningStrings(instrument, tuningName), [instrument, tuningName]);
   const scale = SCALES[scaleName];
   const rootIdx = NOTES.indexOf(root);
 
@@ -397,10 +312,13 @@ export default function Fretwork() {
   // One chord picked: notes show their role in it. The chord's root takes the
   // chord color, its 3rd gets a ring in that color, its 5th stays plain, so the
   // pair type reads from the notes without badges. The key root stays brass.
+  // Only notes at the end of a drawn pair take a role: a chord tone with no
+  // partner in reach (e.g. one whose partner is an open string outside the
+  // box) stays plain, so every colored note has a line.
   const singleChord = dsMode !== "off" && activeChords.length === 1 ? activeChords[0] : null;
-  const chordRole = (note) => {
-    if (!singleChord) return null;
-    const role = singleChord.roleOf.get(NOTES.indexOf(note));
+  const noteRoles = useMemo(() => chordRoles(doubleStopPairs, singleChord), [doubleStopPairs, singleChord]);
+  const chordRole = (sIdx, fret) => {
+    const role = noteRoles.get(`${sIdx}:${fret}`);
     return role ? { role, color: c.chord[singleChord.id] } : null;
   };
 
@@ -756,7 +674,7 @@ export default function Fretwork() {
                         labelMode={labelMode}
                         scale={scale}
                         isRoot={NOTES.indexOf(note) === rootIdx}
-                        chordRole={chordRole(note)}
+                        chordRole={chordRole(sIdx, 0)}
                         colors={c}
                         activeBox={activeBox}
                         instrumentKey={instrumentKey}
@@ -851,7 +769,7 @@ export default function Fretwork() {
                             labelMode={labelMode}
                             scale={scale}
                             isRoot={NOTES.indexOf(note) === rootIdx}
-                            chordRole={chordRole(note)}
+                            chordRole={chordRole(sIdx, fret)}
                             colors={c}
                             activeBox={activeBox}
                             instrumentKey={instrumentKey}

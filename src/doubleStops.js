@@ -188,3 +188,17 @@ export function computeDoubleStops({
   }
   return pairs;
 }
+
+// With one chord picked, each end of that chord's drawn pairs shows its role
+// in the chord (R, 3, 5, 7). Notes not on a drawn pair get none, so every
+// colored note has a line. Returns Map("string:fret" -> role).
+export function chordRoles(pairs, chord) {
+  const roles = new Map();
+  if (!chord) return roles;
+  for (const p of pairs) {
+    if (!p.chords.some((ch) => ch.id === chord.id)) continue;
+    roles.set(`${p.a.s}:${p.a.f}`, chord.roleOf.get(p.a.s === p.bottom.s ? p.bottom.pc : p.top.pc));
+    roles.set(`${p.b.s}:${p.b.f}`, chord.roleOf.get(p.b.s === p.bottom.s ? p.bottom.pc : p.top.pc));
+  }
+  return roles;
+}
