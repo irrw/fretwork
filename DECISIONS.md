@@ -32,6 +32,7 @@ The ranked view of everything open below. Details for each item live in **Follow
 **Later** (ideas that need a design pass, or wait on usage):
 
 - **Interval-relationship coloring**: revisit next to the double stops v2 chord colors, so the two palettes don't fight.
+- **Playback: play a tune and light up the notes** (iván, Dec 2026, side quest, spec only): rename Loop playback to **Playback**, with Scale loop as one source and three bundled public-domain bluegrass tunes in ABC as the others; notes light up as they sound, and two notes at once that form a double stop light in the chord colors. Spec, mockups and the ABC files: [docs/specs/playback/](docs/specs/playback/README.md).
 - **Key/scale note-equivalence dial**.
 - **Finger-position research** for banjo (and a second check for the others).
 - **Desktop bottom bar** and **Window Controls Overlay**: only if desktop use becomes real.
