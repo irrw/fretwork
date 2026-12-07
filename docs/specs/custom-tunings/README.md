@@ -89,7 +89,10 @@ back chevron and Cancel discard without asking.
 save. A live preview would mean a temporary tuning that the rest of the app
 (Playback, double stops) has to treat as real, for little gain.
 
-### 3. Edit and delete (recommended)
+### 3. Edit and delete
+
+**Decided (iván, Dec 7 2026): tap the selected chip again.**
+
 
 - Tapping a custom chip that is already selected opens the same form as
   **Edit tuning**, filled in. Built-ins open nothing (they stay fixed, so
@@ -101,7 +104,7 @@ save. A live preview would mean a temporary tuning that the rest of the app
   once, returns to the ••• sheet with the instrument's first tuning selected
   (if the deleted one was active), and shows a toast "Deleted Open C6" with
   **Undo** for 6 seconds. No confirm dialog.
-- Alternative (mocked up): a pencil edit mode on the Tuning row with a pencil
+- Considered and not chosen (mocked up): a pencil edit mode on the Tuning row with a pencil
   on each custom chip, like the scale list.
 
 ### 4. Per instrument
@@ -156,8 +159,8 @@ and bad-data drop, and the stepper range limits.
 
 [`mockups/index.html`](mockups/index.html), rendered light and dark. Frames:
 the + chip and a custom chip in the ••• sheet; option A (with the duplicate
-message, and with a name); option B; option C; edit (recommended); pencil
-mode (alternative); banjo.
+message, and with a name); option B; option C; edit (chosen); pencil
+mode (not chosen); banjo.
 
 ![Custom tunings, light](mockups/custom-tunings-light.png)
 ![Custom tunings, dark](mockups/custom-tunings-dark.png)
@@ -172,8 +175,7 @@ mode (alternative); banjo.
 ## Open questions
 
 1. Entry method: A, B or C (card in the thread).
-2. Edit: tap the selected chip, or a pencil mode (card in the thread).
-3. Is 7 down / 5 up the right stepper range, or should it be wider for
+2. Is 7 down / 5 up the right stepper range, or should it be wider for
    baritone setups?
-4. Should the form start from the selected tuning (recommended) or always
+3. Should the form start from the selected tuning (recommended) or always
    from the instrument's standard?
