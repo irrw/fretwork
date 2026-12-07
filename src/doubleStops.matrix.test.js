@@ -4,7 +4,7 @@
 // always hold (the "invariants" below). A failure names the exact combo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeDoubleStops, buildChords, chordRoles, stringSpans, DS_INTERVALS, DS_MODES, CHORD_PRESET } from "./doubleStops.js";
+import { computeDoubleStops, buildChords, chordFills, stringSpans, DS_INTERVALS, DS_MODES, CHORD_PRESET } from "./doubleStops.js";
 import { NOTES, SCALES, INSTRUMENTS, tuningStrings } from "./music.js";
 
 const BOXES = [null, { start: 0, end: 4 }, { start: 2, end: 8 }, { start: 5, end: 9 }, { start: 10, end: 15 }];
@@ -71,15 +71,17 @@ test("double stops invariants hold across the whole matrix", () => {
       assert.deepEqual(p.chords.map((ch) => ch.id), fits, `chord tags wrong: ${at}`);
     }
 
-    // One chip on: colored notes are exactly the ends of that chord's pairs.
-    if (picked.length === 1) {
-      const roles = chordRoles(pairs, picked[0]);
-      const ends = new Set(
-        pairs.filter((p) => p.chords.length > 0).flatMap((p) => [`${p.a.s}:${p.a.f}`, `${p.b.s}:${p.b.f}`])
-      );
-      assert.deepEqual([...roles.keys()].sort(), [...ends].sort(), `colored notes ≠ pair ends: ${where}`);
-      for (const [k, r] of roles) assert.ok(["R", "3", "5", "7"].includes(r), `bad role at ${k}: ${where}`);
-    }
+    // Filled notes are exactly the ends of chord pairs, and each end carries
+    // its pair's chord (the one its line is drawn in), only picked chords.
+    const fills = chordFills(pairs);
+    const chordPairs = pairs.filter((p) => p.chords.length > 0);
+    const ends = new Set(chordPairs.flatMap((p) => [`${p.a.s}:${p.a.f}`, `${p.b.s}:${p.b.f}`]));
+    assert.deepEqual([...fills.keys()].sort(), [...ends].sort(), `filled notes ≠ pair ends: ${where}`);
+    const pickedIds = new Set(picked.map((ch) => ch.id));
+    for (const [k, ids] of fills) for (const id of ids) assert.ok(pickedIds.has(id), `unpicked chord ${id} at ${k}: ${where}`);
+    for (const p of chordPairs)
+      for (const k of [`${p.a.s}:${p.a.f}`, `${p.b.s}:${p.b.f}`])
+        assert.ok(fills.get(k).includes(p.chords[0].id), `pair chord missing at ${k}: ${where}`);
   }
   assert.ok(count > 10000, `matrix too small (${count})`);
 });
