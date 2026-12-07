@@ -4,19 +4,21 @@ import React, { useEffect, useMemo, useState } from "react";
 import qrcode from "qrcode-generator";
 import { X, Share2, Copy, Check } from "lucide-react";
 import { primaryButtonStyle } from "./buttons";
+import { shareOrigin } from "./shareOrigin";
 
 // The QR carries this marker so the app can tell a scanned arrival apart from
 // a normal visit, and offer the install hint only to those people.
 const ARRIVAL_PARAM = "from";
 const ARRIVAL_VALUE = "qr";
 
-// The link for this deployment: production shares the production URL, a
-// Vercel preview shares itself (handy for testing on a phone).
+// The link for this deployment: production (old or new domain) shares
+// fretwork.reyna.studio, a Vercel preview shares itself (handy for testing on
+// a phone).
 export function shareUrl() {
-  return `${window.location.origin}/?${ARRIVAL_PARAM}=${ARRIVAL_VALUE}`;
+  return `${shareOrigin(window.location)}/?${ARRIVAL_PARAM}=${ARRIVAL_VALUE}`;
 }
 export function displayUrl() {
-  return window.location.host;
+  return new URL(shareOrigin(window.location)).host;
 }
 
 // Read once at load, then strip the marker from the address bar, so a later
