@@ -46,18 +46,27 @@ tune id such as `"soldiers-joy"`.
 
 ### 2. Picking a tune
 
-Three options for where the picker lives are mocked up in
-[`mockups/`](mockups/) (light and dark):
+**Decided (iván, Dec 7 2026): option A, a tune chip in the Playback
+toolbar.** Left to right, the toolbar reads: **tune chip, Play, tempo
+controls** (−, BPM, +), then the settings button. Tapping the tune chip opens
+a **Play** sheet: Scale loop first, then a "Tunes" group; it closes on pick.
 
-| | Where the tune is picked | Cost | Fit |
-|---|---|---|---|
-| **A (recommended)** | A tune chip in the Playback toolbar, next to Play. Tapping it opens a **Play** sheet: Scale loop, then a "Tunes" group. | Tap tempo moves into the settings panel to make room. Long titles truncate on a 390px phone. | One toolbar row, so the neck keeps its height (core priority 1). The sheet grows naturally when players add their own tunes. |
-| **B** | A strip of tune chips stacked above today's transport. | A second toolbar row (about 60px of neck). The strip scrolls sideways once there are more than three tunes. | Closest to the original ask ("a toolbar on top of loop playback"). One tap to switch. |
-| **C** | Tunes listed under Playback in the Mode sheet. | The Mode sheet grows with every tune and mixes "mode" with "content". | No new chrome at all. |
+- The tune chip comes first because it says *what* will play before the
+  player reaches for Play. With Scale loop as the source it reads "Scale".
+- The chip takes the room left over and truncates long titles on narrow
+  phones ("Turkey in the…"); the full title is in the sheet.
+- Tap tempo moves from the toolbar into the settings panel to make room.
+- Keeps one toolbar row, so the neck keeps its height (core priority 1), and
+  the Mode sheet stays at three choices. User-added tunes get an "Add a
+  tune" row at the bottom of the Play sheet later.
 
-Recommendation: **A**. It keeps the board as tall as it is today, keeps the
-Mode sheet to three choices, and gives user-added tunes an obvious home later
-(an "Add a tune" row at the bottom of the Play sheet).
+Options considered (mocked up in [`mockups/`](mockups/), light and dark):
+
+| | Where the tune is picked | Why not |
+|---|---|---|
+| **A (chosen)** | Tune chip in the Playback toolbar, opening a Play sheet. | |
+| **B** | A strip of tune chips stacked above today's transport. | Costs a second toolbar row (about 60px of neck). |
+| **C** | Tunes listed under Playback in the Mode sheet. | The Mode sheet grows with every tune and mixes modes with content. |
 
 ![Options, dark](mockups/playback-options-dark.png)
 ![Options, light](mockups/playback-options-light.png)
@@ -73,9 +82,10 @@ Mode sheet to three choices, and gives user-added tunes an obvious home later
 - **Settings that don't apply to tunes** (notes per beat, direction, time
   signature) hide while a tune is the source. The tune's own meter drives the
   beat dots.
-- **Where you are**: the toolbar status line (under the beat dots, or in the
-  tune chip's place while playing, depending on the option) reads "A part ·
-  bar 3 of 8".
+- **Where you are**: there's no room for beat dots in the one-row toolbar,
+  so the position ("A part · bar 3 of 8") shows as a caption in the Play
+  sheet and the beat pulses on the Play button. Settle the exact spot during
+  the build's Critique gate.
 - **Key**: picking a tune sets the key and scale from its `K:` field
   (`K:D` → D Major, `K:A Mix` → A Mixolydian), so the scale on the neck is
   the tune's scale and every tune note has a token to light. See open
@@ -187,7 +197,8 @@ on mandolin, fiddle and guitar. The files are in [`tunes/`](tunes/):
 
 ## Open questions
 
-1. **Where the picker lives**: A, B or C above (recommended: A).
+1. ~~Where the picker lives~~: decided, option A with the tune chip first
+   (iván, Dec 7 2026).
 2. **Changing key while a tune is selected**: transpose the tune to the new
    key (recommended: it's how players practice a tune in another key, and
    the fingering pass simply re-runs), or switch back to Scale loop?

@@ -60,7 +60,7 @@ for(const top of [false,true])for(let i=0;i<4;i++)for(let f=0;f<15;f++)s+=draw(i
 return s+'</svg>'}
 const bar=m=>`<div class="bar"><div class="logo"></div><button class="chip">D · Major</button><button class="chip">${ic.pb} ${m} ${ic.dn}</button><div style="flex:1"></div><button class="chip icon">${ic.lab}</button><button class="chip icon">${ic.more}</button></div>`;
 const dots=(n,txt)=>`<div class="pos"><div class="dots">${[0,1,2,3].map(i=>`<i class="${i===n?'on':''}"></i>`).join('')}</div><small>${txt}</small></div>`;
-const tbA=(playing,tune)=>`<div class="tb"><div class="play">${playing?ic.stop:ic.play}</div><button class="chip tune"><span>${tune}</span></button><button class="chip icon">−</button><div class="bpm">100<small>BPM</small></div><button class="chip icon">+</button><button class="chip icon">${ic.sl}</button></div>`;
+const tbA=(playing,tune)=>`<div class="tb"><button class="chip tune"><span>${tune}</span></button><div class="play">${playing?ic.stop:ic.play}</div><button class="chip icon">−</button><div class="bpm">100<small>BPM</small></div><button class="chip icon">+</button><button class="chip icon">${ic.sl}</button></div>`;
 const tbClassic=(txt)=>`<div class="tb"><div class="play">${ic.stop}</div><button class="chip icon">−</button><div class="bpm">100<small>BPM</small></div><button class="chip icon">+</button><button class="chip">Tap</button>${dots(1,txt)}<button class="chip icon">${ic.sl}</button></div>`;
 const posline=`<div style="display:flex;justify-content:center;gap:10px;align-items:center;padding:6px 12px 0;border-top:1px solid var(--rule)">${dots(1,'A part · bar 2 of 8').replace('class="pos"','class="pos" style="flex:0;flex-direction:row;gap:10px"')}</div>`;
 const strip=`<div class="strip"><button class="chip">Scale</button><button class="chip sel">Soldier's Joy</button><button class="chip">Old Joe Clark</button><button class="chip">Turkey in the Straw</button></div>`;
@@ -81,7 +81,7 @@ const modeSheetC=`<div class="scrim"></div><div class="sheet"><h3>Mode</h3>
 const playLit={lit:{'1:4':'now','2:0':'next'}};
 const dsLit={lit:{'2:4':'ds','3:0':'ds'},ds:{at:[[2,4],[3,0]],chord:'V'}};
 const frames=[
-['<b>A (recommended).</b> One toolbar. The tune chip sits next to Play. Now-playing note glows; the next note gets a dashed ring.',board(playLit),'',tbA(true,"Soldier's Joy"),bar('Playback'),''],
+['<b>A (chosen).</b> One toolbar: tune chip first, then Play, then tempo. Now-playing note glows; the next note gets a dashed ring.',board(playLit),'',tbA(true,"Soldier's Joy"),bar('Playback'),''],
 ['<b>A.</b> Tap the tune chip: one sheet, closes on pick. Scale loop is the first option. Tap tempo moves into settings.',board(),'',tbA(false,"Soldier's Joy"),bar('Playback'),tuneSheet],
 ['<b>B.</b> A tune strip stacked on the transport (closest to the ask). One tap to switch, but it costs a row of neck.',board(playLit),strip,tbClassic('A part · bar 2'),bar('Playback'),''],
 ['<b>C.</b> Tunes live in the Mode sheet under Playback. No new chrome, but the sheet grows with every tune.',board(),'',tbClassic("Soldier's Joy"),bar('Playback'),modeSheetC],
