@@ -1,7 +1,10 @@
 # Playback: play a tune and light up the notes (spec, experimental)
 
-Status: **spec only, not built.** Side quest requested by iván on Dec 6 2026.
-Roadmap entry: DECISIONS.md → Roadmap → Later.
+Status: **built as Experimental** (Dec 7 2026, same PR as this spec). Side
+quest requested by iván on Dec 6 2026. Code: `src/tunes.js` (ABC → events,
+fitting, fingering, double-stop lookup), `src/tunes/` (the ABC files and the
+list), the tune path in `src/scaleLoop.js`, and the toolbar and Play sheet in
+`src/fretwork.jsx`. Tests: `src/tunes.test.js`.
 
 ## The idea
 
@@ -151,13 +154,13 @@ focus area changes, never during playback.
 ### 6. The tunes
 
 Three public-domain bluegrass and old-time standards, in keys that sit well
-on mandolin, fiddle and guitar. The files are in [`tunes/`](tunes/):
+on mandolin, fiddle and guitar. The files are in [`src/tunes/`](../../../src/tunes/):
 
 | Tune | Key | Origin | Double stops in the arrangement |
 |---|---|---|---|
-| [Soldier's Joy](tunes/soldiers-joy.abc) | D major | Traditional, 18th century | F♯–D 6ths (I) at the cadences; D–F♯ 3rd and C♯–E 3rd (V) in the B part |
-| [Old Joe Clark](tunes/old-joe-clark.abc) | A Mixolydian | Traditional, Appalachian | C♯–A 6ths and A–C♯ 3rds (I) in the B part; the G chord bars test the ♭VII fallback |
-| [Turkey in the Straw](tunes/turkey-in-the-straw.abc) | G major | Traditional, American, 1820s | D–B 6th under a D chord symbol (B isn't in D, so it tests the pair fallback and colors as I), D–A 5th (not a double stop: plain ring), B–G 6th (I) at the turnaround |
+| [Soldier's Joy](../../../src/tunes/soldiers-joy.abc) | D major | Traditional, 18th century | F♯–D 6ths (I) at the cadences; D–F♯ 3rd and C♯–E 3rd (V) in the B part |
+| [Old Joe Clark](../../../src/tunes/old-joe-clark.abc) | A Mixolydian | Traditional, Appalachian | C♯–A 6ths and A–C♯ 3rds (I) in the B part; the G chord bars test the ♭VII fallback |
+| [Turkey in the Straw](../../../src/tunes/turkey-in-the-straw.abc) | G major | Traditional, American, 1820s | D–B 6th under a D chord symbol (B isn't in D, so it tests the pair fallback and colors as I), D–A 5th (not a double stop: plain ring), B–G 6th (I) at the turnaround |
 
 - The melodies are public domain. The ABC files are our own simple
   transcriptions (marked `Z:Fretwork`), cross-checked by note against
@@ -174,17 +177,16 @@ on mandolin, fiddle and guitar. The files are in [`tunes/`](tunes/):
 
 ### 7. Reading ABC
 
-- **v1: a small in-house parser** for the subset the presets use: header
-  fields (`T: M: L: Q: K:`, including modes such as `A Mix`), notes with
-  octave marks and accidentals, key signatures, durations (`2`, `/2`, `3/2`),
-  rests, ties, triplets `(3`, chords `[ce]`, chord symbols `"A"`, repeats
-  `|: :|` and first/second endings `[1 [2` (expanded at parse time). It
-  outputs events: `{ beat, beats, midis[], chord, part, bar }`. Unit tested
-  against the three tunes.
-- **Later, for user tunes: consider abcjs** (MIT). It reads the full ABC
-  standard, but it's a large dependency for three tunes: 6.7.3's
-  `abcjs-basic-min.js` is 504 KB minified, about 149 KB gzipped (measured
-  Dec 6 2026). Worth it once players paste arbitrary ABC; not before.
+- **abcjs** (MIT, 6.7.3) reads the ABC (iván, Dec 7 2026: use the existing
+  parser rather than writing one). `tune.setUpAudio()` gives every note with
+  its MIDI pitch and start time, with key signatures, accidentals, ties,
+  triplets, repeats and endings already applied; the written tune (chord
+  symbols, bars, repeat signs) gives the chord in effect and the part/bar
+  labels.
+- abcjs is about 504 KB minified (151 KB gzipped), so the app loads it with a
+  dynamic `import()` only when a tune is picked. The main bundle stays as it
+  was; the PWA still precaches the chunk, so tunes play offline.
+- User-added tunes later get the full ABC standard for free.
 
 ## Out of scope for this side quest
 
@@ -198,10 +200,10 @@ on mandolin, fiddle and guitar. The files are in [`tunes/`](tunes/):
 ## Open questions
 
 1. ~~Where the picker lives~~: decided, option A with the tune chip first
-   (iván, Dec 7 2026).
-2. **Changing key while a tune is selected**: transpose the tune to the new
-   key (recommended: it's how players practice a tune in another key, and
-   the fingering pass simply re-runs), or switch back to Scale loop?
+   (iván, Dec 7 2026). Built.
+2. **Changing key while a tune is selected**: built as recommended, the
+   tune transposes to the new key the nearest way (−6…+5 semitones) and is
+   fingered again. Change it if it feels wrong in use.
 3. **Picking a tune overrides the key and scale.** Should the key go back to
    what it was when the player leaves Playback or picks Scale loop?
    Recommended: no; the key chip is global, and changing it back is one tap.
@@ -213,11 +215,18 @@ on mandolin, fiddle and guitar. The files are in [`tunes/`](tunes/):
    temporary token for the sounding note, or switch the neck to show only
    the tune's notes while a tune is selected?
 
-## Build order (when it's picked up)
+## As built (Dec 7 2026)
 
-1. Rename Loop playback to Playback, add `loop.source`, and the picker
-   (no tunes yet, Scale loop only). Small, ships alone.
-2. ABC subset parser + tests; bundle the three tunes.
-3. Fingering pass + tests; play a tune with now/next highlighting.
-4. Double-stop highlighting with chord colors (after PR 39 merges).
-5. Critique gate on light and dark screenshots, then try it on a real phone.
+- Toolbar: tune chip (icon only below 360px), Play (ink, its ring steps on
+  each beat: brass, teal during the count-in), −, BPM, +, settings. Tap tempo
+  is in the settings panel for both sources.
+- Play sheet: "Play", the bar position while a tune plays, Scale loop, then
+  Tunes.
+- The tune's settings panel keeps click, count-in and the speed trainer;
+  time signature, notes per beat and direction show only for Scale loop.
+- Saved: `loop.settings.source` and `loop.settings.tuneBpm` (last BPM per
+  source). A saved tune source reopens transposed to the saved key; only a
+  fresh pick sets the key to the tune's.
+- Not done yet: the settings panel is still in the older THEMES style (brass
+  pills, ALL-CAPS labels), like the other sheets waiting on the tier 3
+  cleanup. Not tried on a real phone.

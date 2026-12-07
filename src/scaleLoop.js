@@ -8,6 +8,7 @@
 //     thread is busy.
 //   - useScaleLoop: React state around the engine (settings, what's sounding now).
 import { useEffect, useRef, useState } from "react";
+import { TICKS_PER_BEAT } from "./tunes.js";
 
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
@@ -41,6 +42,8 @@ export const LOOP_DEFAULTS = {
   click: true,
   countIn: true,
   trainer: false,
+  source: "scale", // "scale" or a tune id (see src/tunes/index.js)
+  tuneBpm: {}, // last BPM used per source, so each tune keeps its own tempo
 };
 
 // MIDI pitch of a note on a string. A string is { note, startFret, octave },
@@ -200,6 +203,7 @@ export class LoopEngine {
     navigator.wakeLock?.request("screen").then((w) => (this.wake = w)).catch(() => {});
 
     const first = getLive();
+    if (first.tune) return this.startTune(getLive, { countIn, onTick, onLoop });
     first.seq.forEach((n) => this.pluckBuffer(n.midi)); // render up front, not mid-loop
     const st = {
       next: ctx.currentTime + 0.1,
@@ -238,14 +242,84 @@ export class LoopEngine {
       }
     };
     schedule();
-    this.timer = setInterval(schedule, SCHEDULER_MS);
+    this.follow(schedule, onTick);
+  }
 
-    // Visual follow, synced to the audio clock rather than to when notes were queued.
+  // Play a tune (see src/tunes.js): getLive().tune is { events, totalTicks,
+  // beatsPerBar, pickupBeats }, each event { tick, midis, ... } on a grid of
+  // TICKS_PER_BEAT. The tune repeats until stopped; each pass calls onLoop.
+  // onTick gets { event: index | undefined, beat, counting }.
+  startTune(getLive, { countIn, onTick, onLoop }) {
+    const ctx = this.ctx;
+    const first = getLive().tune;
+    new Set(first.events.flatMap((e) => e.midis)).forEach((m) => this.pluckBuffer(m));
+    const st = {
+      next: ctx.currentTime + 0.1,
+      tick: 0, // within the pass
+      count: countIn ? first.beatsPerBar * TICKS_PER_BEAT : 0,
+      countTick: 0,
+      evIdx: 0,
+      loops: 0,
+    };
+    const schedule = () => {
+      while (st.next < ctx.currentTime + LOOKAHEAD_S) {
+        const L = getLive();
+        const T = L.tune;
+        if (!T) break;
+        const item = { time: st.next, beat: null, counting: false };
+        if (st.count > 0) {
+          if (st.countTick % TICKS_PER_BEAT === 0) {
+            const b = st.countTick / TICKS_PER_BEAT;
+            this.click(st.next, b === 0);
+            Object.assign(item, { beat: b, counting: true });
+          }
+          st.count--;
+          st.countTick++;
+        } else {
+          if (st.tick % TICKS_PER_BEAT === 0) {
+            const beats = st.tick / TICKS_PER_BEAT - T.pickupBeats;
+            const b = ((Math.round(beats) % T.beatsPerBar) + T.beatsPerBar) % T.beatsPerBar;
+            if (L.click) this.click(st.next, b === 0);
+            item.beat = b;
+          }
+          while (st.evIdx < T.events.length && T.events[st.evIdx].tick < st.tick) st.evIdx++;
+          const ev = T.events[st.evIdx];
+          if (ev && ev.tick === st.tick) {
+            ev.midis.forEach((m) => this.pluck(m, st.next));
+            item.event = st.evIdx;
+            st.evIdx++;
+          }
+          st.tick++;
+          if (st.tick >= T.totalTicks) {
+            st.tick = 0;
+            st.evIdx = 0;
+            st.loops++;
+            onLoop?.(st.loops);
+          }
+        }
+        if (item.beat !== null || item.event !== undefined) this.queue.push(item);
+        st.next += 60 / L.bpm / TICKS_PER_BEAT;
+      }
+    };
+    schedule();
+    this.follow(schedule, onTick);
+  }
+
+  // Run the scheduler, and follow on screen synced to the audio clock rather
+  // than to when notes were queued. Items due in the same frame are merged.
+  follow(schedule, onTick) {
+    this.timer = setInterval(schedule, SCHEDULER_MS);
     const draw = () => {
-      const now = ctx.currentTime;
-      let last = null;
-      while (this.queue.length && this.queue[0].time <= now) last = this.queue.shift();
-      if (last) onTick?.(last);
+      const now = this.ctx.currentTime;
+      let merged = null;
+      while (this.queue.length && this.queue[0].time <= now) {
+        const it = this.queue.shift();
+        merged ??= { beat: null, counting: false };
+        if ("key" in it) merged.key = it.key;
+        if (it.event !== undefined) merged.event = it.event;
+        if (it.beat !== null) Object.assign(merged, { beat: it.beat, counting: it.counting });
+      }
+      if (merged) onTick?.(merged);
       this.raf = requestAnimationFrame(draw);
     };
     this.raf = requestAnimationFrame(draw);
@@ -271,18 +345,22 @@ export class LoopEngine {
 
 // ---------- React hook ----------
 
-export function useScaleLoop({ seq, saved }) {
+// `tune` is the playable tune when a tune is the source and it has loaded
+// ({ events, totalTicks, beatsPerBar, pickupBeats }), else null.
+export function useScaleLoop({ seq, tune = null, saved }) {
   const [on, setOn] = useState(saved.on ?? false);
   const [playing, setPlaying] = useState(false);
   const [settings, setSettings] = useState({ ...LOOP_DEFAULTS, ...saved.settings });
   const [playingKey, setPlayingKey] = useState(null); // "sIdx:fret" sounding now
   const [beatNow, setBeatNow] = useState(-1); // beat index; <= -2 during the count-in; -1 when stopped
   const [loopCount, setLoopCount] = useState(0);
+  const [tuneEvent, setTuneEvent] = useState(-1); // index of the tune event sounding now
 
   const engine = useRef(null);
   if (!engine.current) engine.current = new LoopEngine();
   const live = useRef(null);
-  live.current = { seq, ...settings };
+  const isTune = settings.source !== "scale";
+  live.current = { seq, ...settings, tune: isTune ? tune : null };
   const taps = useRef([]);
   const tapFlash = useRef(null);
 
@@ -294,15 +372,30 @@ export function useScaleLoop({ seq, saved }) {
     engine.current.stop();
     setPlaying(false);
     setPlayingKey(null);
+    setTuneEvent(-1);
     setBeatNow(-1);
+  };
+
+  // Pick what to play: "scale" or a tune id. Each source keeps its own tempo;
+  // a tune heard for the first time starts at its written tempo.
+  const setSource = (id, writtenBpm) => {
+    if (id === settings.source) return;
+    if (playing) stop();
+    setSettings((s) => {
+      const tuneBpm = { ...s.tuneBpm, [s.source]: s.bpm };
+      const bpm = tuneBpm[id] ?? writtenBpm ?? s.bpm;
+      return { ...s, source: id, tuneBpm, bpm };
+    });
   };
 
   const start = () => {
     setLoopCount(0);
     engine.current.start(() => live.current, {
       countIn: settings.countIn,
-      onTick: ({ key, beat, counting }) => {
-        setPlayingKey((k) => (k === key ? k : key));
+      onTick: (t) => {
+        const { beat, counting } = t;
+        if ("key" in t) setPlayingKey((k) => (k === t.key ? k : t.key));
+        if (t.event !== undefined) setTuneEvent(t.event);
         if (beat !== null) setBeatNow(counting ? -2 - beat : beat);
       },
       onLoop: (count) => {
@@ -337,9 +430,12 @@ export function useScaleLoop({ seq, saved }) {
     if (!on && playing) stop();
   }, [on]);
   useEffect(() => {
-    if (playing && seq.length === 0) stop();
+    if (playing && !isTune && seq.length === 0) stop();
   }, [seq.length]);
+  useEffect(() => {
+    if (playing && isTune && !tune) stop();
+  }, [tune]);
   useEffect(() => () => engine.current.dispose(), []);
 
-  return { on, setOn, playing, start, stop, settings, set, setBpm, tapTempo, playNote, playingKey, beatNow, loopCount };
+  return { on, setOn, playing, start, stop, settings, set, setBpm, setSource, tapTempo, playNote, playingKey, tuneEvent, beatNow, loopCount };
 }
