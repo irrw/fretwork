@@ -1,6 +1,6 @@
 # Custom tunings (spec)
 
-Status: **spec only, not built.** Requested by iván on Dec 7 2026: players
+Status: **spec only, not built.** Entry method and edit flow decided by iván on Dec 7 2026. Requested by iván on Dec 7 2026: players
 have asked to make their own tunings. A **+** button at the end of the tuning
 chips opens a form; the saved tuning shows as another chip. This spec
 supersedes the "Custom tunings (idea)" notes in DECISIONS.md and answers the
@@ -40,7 +40,7 @@ sheet (back chevron, Newsreader title). It is not a dialog: one overlay at a
 time, and the neck above stays visible so the player sees what they're
 building. The sheet grows to fit; on short phones it scrolls.
 
-**Entering notes (recommended, option A): one stepper column per string.**
+**Entering notes. Decided (iván, Dec 7 2026): option A, one stepper column per string.**
 
 - Columns read left to right, low to high, matching the strings on the neck.
   Each column: a + button, the note, a − button, how far it has moved
@@ -58,11 +58,11 @@ building. The sheet grows to fit; on short phones it scrolls.
   alone.
 - Notes use the app's sharp spelling (`NOTES`), shown with ♯.
 
-Other options, mocked up and not chosen yet (see the cards in the thread):
+Options considered (mocked up):
 
 | | How notes go in | Trade-off |
 |---|---|---|
-| **A (recommended)** | Steppers per string, from the current tuning | Real pitch kept, no keyboard. A big retune takes several taps. |
+| **A (chosen)** | Steppers per string, from the current tuning | Real pitch kept, no keyboard. A big retune takes several taps. |
 | **B** | Type the letters ("DADF#AD") | Fast if you know the letters. The keyboard covers the neck, `#`/`b` parsing is fiddly, octave guessed (nearest to standard). |
 | **C** | Tap a string, pick from a 12-note grid | Clear. More taps, octave guessed. |
 
@@ -158,7 +158,7 @@ and bad-data drop, and the stepper range limits.
 ## Mockups
 
 [`mockups/index.html`](mockups/index.html), rendered light and dark. Frames:
-the + chip and a custom chip in the ••• sheet; option A (with the duplicate
+the + chip and a custom chip in the ••• sheet; option A, chosen (with the duplicate
 message, and with a name); option B; option C; edit (chosen); pencil
 mode (not chosen); banjo.
 
@@ -174,8 +174,7 @@ mode (not chosen); banjo.
 
 ## Open questions
 
-1. Entry method: A, B or C (card in the thread).
-2. Is 7 down / 5 up the right stepper range, or should it be wider for
+1. Is 7 down / 5 up the right stepper range, or should it be wider for
    baritone setups?
-3. Should the form start from the selected tuning (recommended) or always
+2. Should the form start from the selected tuning (recommended) or always
    from the instrument's standard?
