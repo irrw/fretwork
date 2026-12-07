@@ -566,7 +566,8 @@ export default function Fretwork() {
             {!fretTipDismissed && !dontShowFretTip && onboarded && !installHintVisible && !dialogOpen && !panel && !hasUsedBox && (
               <OnboardingTip
                 fret={FRET_TIP_TARGET}
-                text="Tap a fret to start a box, tap another to set its width"
+                title="Make a box"
+                text="Tap a fret to start a box, then another to set its width."
                 colors={oc}
                 checked={fretTipCheckbox}
                 onCheck={setFretTipCheckbox}
@@ -576,7 +577,8 @@ export default function Fretwork() {
             {!fretTipDismissed && !dontShowFretTip && onboarded && !installHintVisible && !dialogOpen && !panel && selectionStart !== null && !hasSetBoxWidth && (
               <OnboardingTip
                 fret={widthTipFret(selectionStart, instrument.frets)}
-                text="Now tap another fret to set the box's width"
+                title="Set the width"
+                text="Now tap another fret to set the box's width."
                 colors={oc}
                 checked={fretTipCheckbox}
                 onCheck={setFretTipCheckbox}
@@ -1615,7 +1617,7 @@ function widthTipFret(anchor, frets) {
 
 // "Tap a fret" coach mark (DESIGN.md tier 3): a quiet card pointing at a fret.
 // It hides while any sheet or dialog is open (one overlay at a time).
-function OnboardingTip({ fret, text, colors: oc, checked, onCheck, onDismiss }) {
+function OnboardingTip({ fret, title, text, colors: oc, checked, onCheck, onDismiss }) {
   return (
     <div
       role="dialog"
@@ -1644,7 +1646,8 @@ function OnboardingTip({ fret, text, colors: oc, checked, onCheck, onDismiss }) 
           transform: "rotate(45deg)",
         }}
       />
-      <p style={{ ...TYPE.body, fontSize: 14, lineHeight: 1.45, margin: `0 0 ${SPACE.xs}px` }}>{text}</p>
+      <h2 style={{ ...TYPE.title, fontSize: 18, margin: `0 0 ${SPACE.xs}px` }}>{title}</h2>
+      <p style={{ ...TYPE.body, fontSize: 14, lineHeight: 1.45, margin: `0 0 ${SPACE.xs}px`, color: oc.secondary }}>{text}</p>
       <label
         style={{
           ...TYPE.body,

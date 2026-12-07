@@ -291,7 +291,7 @@ Spec for the roadmap item "First-run instrument picker", plus a welcome screen i
 
 iván asked for the Critique gate on every remaining dialog, sheet and menu (Dec 6 2026), kept as a list to check off case by case. Light and dark contact sheets were taken on Dec 6. The coaching surfaces (coach mark, install hint) were fixed first; the rest is open.
 
-- [x] **Coach mark ("Tap a fret")**: glow shadow, brass Dismiss, 11–12px text, stayed visible when a sheet opened. Now a quiet card (surface, rule hairline, no shadow), 14px text, 44px checkbox row and a "Got it" text button, hidden while any sheet or dialog is open.
+- [x] **Coach mark ("Tap a fret")**: glow shadow, brass Dismiss, 11–12px text, stayed visible when a sheet opened. Now a quiet card (surface, rule hairline, no shadow) with a Newsreader 18px title ("Make a box", then "Set the width"; iván chose this over a bold Plex title, a step count or no title) over muted 14px body text, 44px checkbox row and a "Got it" text button, hidden while any sheet or dialog is open.
 - [x] **Install hint**: glow shadow, small "Got it". Now the same card with a Newsreader title, 44px buttons, and ink Install as the one primary when the browser offers an install prompt.
 - [ ] **Key and scale sheet**: brass selected pills, ALL-CAPS mono "ROOT" / "SCALES", pills ~36px. Fix: ink-filled selection, sentence-case Plex labels, 44px pills.
 - [ ] **Labels sheet**: brass border and check on the selected row. Fix: ink-filled row like the Mode sheet.
