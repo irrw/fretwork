@@ -10,6 +10,9 @@ export const DESIGN_COLORS = {
     ink: "#1C1714",
     "ink-muted": "#5F5447",
     rule: "#D9CFBF",
+    // Music data only (DESIGN.md): playback position, in-scale rings.
+    brass: "#8F6418",
+    teal: "#1F7F77",
     accent: "#1C1714",
     "on-accent": "#FFFFFF",
     scrim: "#1C171473",
@@ -22,6 +25,8 @@ export const DESIGN_COLORS = {
     // Tier 3 secondary text in dark mode: AAA on surface.
     "ink-muted-overlay": "#C2B8A8",
     rule: "#3A3029",
+    brass: "#D3A045",
+    teal: "#46AFA5",
     accent: "#F1EBE1",
     "on-accent": "#14100D",
     scrim: "#00000099",
