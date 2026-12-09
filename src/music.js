@@ -89,3 +89,35 @@ export function tuningStrings(instrument, tuningName) {
     octave: octaves[i],
   }));
 }
+
+// Key/scale note-equivalence (prototype, see DECISIONS.md "Key/scale
+// note-equivalence surfacing"). Two selections are equivalent when their
+// pitch-class sets match; computed from SCALES, no hardcoded pairs.
+export function pitchSet(rootIdx, scaleName) {
+  return SCALES[scaleName].intervals.map((i) => (rootIdx + i) % 12).sort((a, b) => a - b).join(",");
+}
+
+// Other (root, scale) pairs with exactly the same notes, ordered by where their
+// root falls in the current scale. Limited to `scaleNames` (e.g. visible ones).
+export function sameNotes(rootIdx, scaleName, scaleNames = Object.keys(SCALES)) {
+  const target = pitchSet(rootIdx, scaleName);
+  const out = [];
+  for (const iv of SCALES[scaleName].intervals) {
+    const r = (rootIdx + iv) % 12;
+    for (const s of scaleNames) {
+      if (s === scaleName && r === rootIdx) continue;
+      if (SCALES[s].intervals.length !== SCALES[scaleName].intervals.length) continue;
+      if (pitchSet(r, s) === target) out.push({ root: NOTES[r], rootIdx: r, scaleName: s });
+    }
+  }
+  return out;
+}
+
+// The "home" name for a note collection: the Major (or Major Pentatonic) root
+// with the same notes, or the root itself for scales with no partner.
+export function collectionRoot(rootIdx, scaleName) {
+  const home = SCALES[scaleName].intervals.length === 5 ? "Major Pentatonic" : "Major";
+  const hit = sameNotes(rootIdx, scaleName, [home]).find(Boolean);
+  if (scaleName === home) return rootIdx;
+  return hit ? hit.rootIdx : rootIdx;
+}

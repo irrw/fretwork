@@ -8,6 +8,7 @@ import { overlayColors, TYPE, RADIUS, SPACE, coachCard, textButton, sectionLabel
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, chordFills, CHORD_PRESET } from "./doubleStops";
 import { NOTES, SCALES, INSTRUMENTS, tuningStrings } from "./music";
+import { EQ_VARIANT, EquivCaption, EquivChips, FifthsReel, RelativePairs, relativeOf } from "./keyEquivalence";
 import { parseTune, fitToNeck, fingerTune, allPairs, doubleStopFor, transposeBy, transposeChord, positionLabel } from "./tunes";
 import { TUNES, tuneById } from "./tunes/index";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
@@ -160,6 +161,8 @@ export default function Fretwork() {
   const strings = useMemo(() => tuningStrings(instrument, tuningName), [instrument, tuningName]);
   const scale = SCALES[scaleName];
   const rootIdx = NOTES.indexOf(root);
+  // Pairs prototype: the relative root gets a quiet brass ring on the board.
+  const relRootIdx = EQ_VARIANT === "pairs" && !/[?&]ring=0/.test(window.location.search) ? relativeOf(rootIdx, scaleName)?.rootIdx ?? -1 : -1;
 
   const inScaleMap = useMemo(() => {
     const map = new Map();
@@ -421,6 +424,12 @@ export default function Fretwork() {
   const restoreScale = (name) => {
     setHiddenScales((prev) => prev.filter((n) => n !== name));
   };
+  // Key/scale equivalence prototypes: move the root, keep the notes.
+  const pickSameNotes = (p) => {
+    setRoot(p.root);
+    setScaleName(p.scaleName);
+  };
+
   const previewTap = (name) => {
     restoreScale(name);
     setScaleEditMode(true);
@@ -762,6 +771,7 @@ export default function Fretwork() {
                         labelMode={labelMode}
                         scale={scale}
                         isRoot={NOTES.indexOf(note) === rootIdx}
+                        isRelRoot={NOTES.indexOf(note) === relRootIdx}
                         chordRole={chordRole(sIdx, 0)}
                         colors={c}
                         activeBox={activeBox}
@@ -859,6 +869,7 @@ export default function Fretwork() {
                             labelMode={labelMode}
                             scale={scale}
                             isRoot={NOTES.indexOf(note) === rootIdx}
+                        isRelRoot={NOTES.indexOf(note) === relRootIdx}
                             chordRole={chordRole(sIdx, fret)}
                             colors={c}
                             activeBox={activeBox}
@@ -935,8 +946,16 @@ export default function Fretwork() {
               <h2 style={{ ...TYPE.title, margin: `0 0 ${SPACE.lg}px` }}>
                 {root} {scaleName}
               </h2>
-              <div style={sectionLabel(oc)}>Root</div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: SPACE.sm, marginBottom: SPACE.xl }}>
+              {EQ_VARIANT === "caption" && <EquivCaption oc={oc} rootIdx={rootIdx} scaleName={scaleName} scaleNames={visibleScaleNames} />}
+              {EQ_VARIANT === "chips" && (
+                <EquivChips oc={oc} rootIdx={rootIdx} scaleName={scaleName} scaleNames={visibleScaleNames} onPick={pickSameNotes} />
+              )}
+              {EQ_VARIANT === "reel" && (
+                <FifthsReel oc={oc} rootIdx={rootIdx} scaleName={scaleName} scaleNames={visibleScaleNames} onPick={pickSameNotes} />
+              )}
+              {EQ_VARIANT === "pairs" && <RelativePairs oc={oc} rootIdx={rootIdx} scaleName={scaleName} onPick={pickSameNotes} />}
+              {!["reel", "pairs"].includes(EQ_VARIANT) && <div style={sectionLabel(oc)}>Root</div>}
+              {!["reel", "pairs"].includes(EQ_VARIANT) && <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: SPACE.sm, marginBottom: SPACE.xl }}>
                 {NOTES.map((n) => (
                   <button
                     key={n}
@@ -947,7 +966,7 @@ export default function Fretwork() {
                     {n}
                   </button>
                 ))}
-              </div>
+              </div>}
 
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: SPACE.xs }}>
                 <span style={{ ...sectionLabel(oc), margin: 0 }}>{scaleEditMode ? "Scales: tap to hide" : "Scales"}</span>
@@ -1567,7 +1586,7 @@ function DoubleStopMark({ marking, x1, y1, x2, y2, color, dim }) {
   return <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={7} strokeLinecap="round" opacity={opacity} />;
 }
 
-function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, colors, activeBox, instrumentKey, chordRole = null, opacity = 1, playing = false, next = false, playColor = null }) {
+function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isRelRoot = false, isOpen, colors, activeBox, instrumentKey, chordRole = null, opacity = 1, playing = false, next = false, playColor = null }) {
   // The note Playback is sounding right now pops and glows, even if faded; in
   // a double stop it fills with the pair's chord color (playColor). The next
   // note of a tune gets a quiet dashed ring (DESIGN.md: the expected next choice).
@@ -1642,7 +1661,7 @@ function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, co
         fontWeight: filled || pairFill ? 700 : 500, // bold so the label reads against the fill
         background: pairFill ? playColor : filled ? fillBg : colors.bg,
         color: pairFill || filled ? colors.rootText : colors.toneText,
-        border: pairFill || filled ? "none" : `1.5px solid ${colors.toneBorder}`,
+        border: pairFill || filled ? "none" : `${isRelRoot ? 2 : 1.5}px solid ${isRelRoot ? colors.root : colors.toneBorder}`,
         ...rootRing,
         ...fade,
       }}
