@@ -4,7 +4,7 @@ import { ShareSheet, InstallHint, arrivedFromQr, isStandalone } from "./share";
 import { FirstRun } from "./welcome";
 import { SupportModal, SUPPORT_LABEL } from "./support";
 import { primaryButtonStyle } from "./buttons";
-import { overlayColors, TYPE, RADIUS, SPACE, coachCard, textButton } from "./design";
+import { overlayColors, TYPE, RADIUS, SPACE, coachCard, textButton, sectionLabel, choiceChip } from "./design";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, chordFills, CHORD_PRESET } from "./doubleStops";
 import { NOTES, SCALES, INSTRUMENTS, tuningStrings } from "./music";
@@ -893,8 +893,8 @@ export default function Fretwork() {
             left: 0,
             right: 0,
             zIndex: 6,
-            background: panel === "mode" || panel === "tune" ? oc.surface : c.panel,
-            borderTop: `1px solid ${panel === "mode" || panel === "tune" ? oc.rule : c.panelEdge}`,
+            background: panel === "mode" || panel === "tune" || panel === "key" ? oc.surface : c.panel,
+            borderTop: `1px solid ${panel === "mode" || panel === "tune" || panel === "key" ? oc.rule : c.panelEdge}`,
             // Grow to fit the content; scroll only if it can't fit above the bar.
             maxHeight: "calc(100dvh - 72px - env(safe-area-inset-top))",
             overflowY: "auto",
@@ -930,185 +930,92 @@ export default function Fretwork() {
             />
           )}
           {panel === "key" && (
-            <div>
-              <div
-                style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: 11,
-                  letterSpacing: "0.08em",
-                  color: c.muted,
-                  marginBottom: 8,
-                }}
-              >
-                ROOT
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 8, marginBottom: 16 }}>
+            <div style={{ color: oc.ink }}>
+              {/* Key and scale sheet (DESIGN.md tier 3). The title previews the pick. */}
+              <h2 style={{ ...TYPE.title, margin: `0 0 ${SPACE.lg}px` }}>
+                {root} {scaleName}
+              </h2>
+              <div style={sectionLabel(oc)}>Root</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: SPACE.sm, marginBottom: SPACE.xl }}>
                 {NOTES.map((n) => (
-                  <button key={n} onClick={() => setRoot(n)} style={pillStyle(n === root, c)}>
+                  <button
+                    key={n}
+                    onClick={() => setRoot(n)}
+                    aria-pressed={n === root}
+                    style={{ ...choiceChip(oc, n === root), padding: 0, fontVariantNumeric: "tabular-nums" }}
+                  >
                     {n}
                   </button>
                 ))}
               </div>
 
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  marginBottom: 10,
-                }}
-              >
-                <span
-                  style={{
-                    fontFamily: "'IBM Plex Mono', monospace",
-                    fontSize: 11,
-                    letterSpacing: "0.08em",
-                    color: c.muted,
-                  }}
-                >
-                  SCALES
-                </span>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: SPACE.xs }}>
+                <span style={{ ...sectionLabel(oc), margin: 0 }}>{scaleEditMode ? "Scales: tap to hide" : "Scales"}</span>
                 <button
                   onClick={() => setScaleEditMode((e) => !e)}
                   aria-label={scaleEditMode ? "Done editing" : "Edit scale list"}
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: "50%",
-                    border: `1px solid ${c.panelEdge}`,
-                    background: scaleEditMode ? c.root : "transparent",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: scaleEditMode ? c.rootText : c.text,
-                  }}
+                  aria-pressed={scaleEditMode}
+                  style={{ ...choiceChip(oc, scaleEditMode), width: SPACE.tap, padding: 0, marginRight: -SPACE.xs }}
                 >
-                  {scaleEditMode ? <Check size={14} /> : <Pencil size={14} />}
+                  {scaleEditMode ? <Check size={18} /> : <Pencil size={16} />}
                 </button>
               </div>
 
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
                 {visibleScaleNames.map((s) => (
-                  <div key={s} style={{ position: "relative" }}>
-                    <button
-                      onClick={() => {
-                        if (scaleEditMode) {
-                          hideScale(s);
-                        } else {
-                          setScaleName(s);
-                          setPanel(null);
-                        }
-                      }}
-                      style={pillStyle(s === scaleName, c)}
-                    >
-                      {s}
-                    </button>
-                    {scaleEditMode && (
-                      <span
-                        style={{
-                          position: "absolute",
-                          top: -6,
-                          right: -6,
-                          width: 16,
-                          height: 16,
-                          borderRadius: "50%",
-                          background: "#B0413E",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          pointerEvents: "none",
-                        }}
-                      >
-                        <Minus size={10} color="#FFFFFF" />
-                      </span>
-                    )}
-                  </div>
+                  <button
+                    key={s}
+                    onClick={() => {
+                      if (scaleEditMode) {
+                        hideScale(s);
+                      } else {
+                        setScaleName(s);
+                        setPanel(null);
+                      }
+                    }}
+                    aria-pressed={!scaleEditMode && s === scaleName}
+                    aria-label={scaleEditMode ? `Hide ${s}` : s}
+                    style={choiceChip(oc, !scaleEditMode && s === scaleName)}
+                  >
+                    {s}
+                    {scaleEditMode && <Minus size={14} aria-hidden="true" />}
+                  </button>
                 ))}
                 {!scaleEditMode &&
                   hiddenScales.slice(0, 2).map((s) => (
-                    <div key={s} style={{ position: "relative" }}>
-                      <button onClick={() => previewTap(s)} style={{ ...pillStyle(false, c), opacity: 0.6 }}>
-                        {s}
-                      </button>
-                      <span
-                        style={{
-                          position: "absolute",
-                          top: -6,
-                          right: -6,
-                          width: 16,
-                          height: 16,
-                          borderRadius: "50%",
-                          background: c.toneBorder,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          pointerEvents: "none",
-                        }}
-                      >
-                        <Plus size={10} color={c.bg} />
-                      </span>
-                    </div>
+                    <button
+                      key={s}
+                      onClick={() => previewTap(s)}
+                      aria-label={`Add ${s}`}
+                      style={{ ...choiceChip(oc, false), borderStyle: "dashed", color: oc.secondary }}
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                      {s}
+                    </button>
                   ))}
               </div>
 
-              {/* Hidden modes: only reachable in edit mode, collapses away on exit */}
-              <div
-                style={{
-                  maxHeight: scaleEditMode ? 400 : 0,
-                  opacity: scaleEditMode ? 1 : 0,
-                  overflow: "hidden",
-                  transition: "max-height 0.25s ease, opacity 0.2s ease",
-                  marginTop: scaleEditMode && hiddenScales.length > 0 ? 14 : 0,
-                }}
-              >
-                {hiddenScales.length > 0 && (
-                  <>
-                    <div
-                      style={{
-                        fontFamily: "'IBM Plex Mono', monospace",
-                        fontSize: 10,
-                        letterSpacing: "0.08em",
-                        color: c.muted,
-                        marginBottom: 8,
-                      }}
-                    >
-                      HIDDEN
-                    </div>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                      {hiddenScales.map((s) => (
-                        <div key={s} style={{ position: "relative" }}>
-                          <button
-                            onClick={() => restoreScale(s)}
-                            style={{ ...pillStyle(false, c), opacity: 0.6 }}
-                          >
-                            {s}
-                          </button>
-                          <span
-                            style={{
-                              position: "absolute",
-                              top: -6,
-                              right: -6,
-                              width: 16,
-                              height: 16,
-                              borderRadius: "50%",
-                              background: c.toneBorder,
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              pointerEvents: "none",
-                            }}
-                          >
-                            <Plus size={10} color={c.bg} />
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
+              {/* Hidden scales: only in edit mode */}
+              {scaleEditMode && hiddenScales.length > 0 && (
+                <div style={{ marginTop: SPACE.xl }}>
+                  <div style={sectionLabel(oc)}>Hidden: tap to add</div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
+                    {hiddenScales.map((s) => (
+                      <button
+                        key={s}
+                        onClick={() => restoreScale(s)}
+                        aria-label={`Add ${s}`}
+                        style={{ ...choiceChip(oc, false), borderStyle: "dashed", color: oc.secondary }}
+                      >
+                        <Plus size={14} aria-hidden="true" />
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
-
           {panel === "loop" && isTuneSource && (
             <div>
               <SectionLabel colors={c}>TEMPO</SectionLabel>

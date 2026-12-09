@@ -110,3 +110,29 @@ export function coachCard(oc) {
     colorScheme: oc.scheme,
   };
 }
+
+// Sheet section label: sentence case, Plex label weight, secondary color
+// (DESIGN.md bans ALL-CAPS tracked labels).
+export function sectionLabel(oc) {
+  return { ...TYPE.label, color: oc.secondary, margin: `0 0 ${SPACE.sm}px` };
+}
+
+// Selectable chip in a tier 3 sheet: 44px, full round, outlined; selected is
+// an ink fill (DESIGN.md: selected option = ink fill, no brass).
+export function choiceChip(oc, selected) {
+  return {
+    ...TYPE.label,
+    height: SPACE.tap,
+    padding: `0 ${SPACE.lg}px`,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: SPACE.xs,
+    borderRadius: RADIUS.full,
+    border: `1px solid ${selected ? oc.accent : oc.rule}`,
+    background: selected ? oc.accent : "transparent",
+    color: selected ? oc["on-accent"] : oc.ink,
+    whiteSpace: "nowrap",
+    cursor: "pointer",
+  };
+}
