@@ -11,6 +11,7 @@
     "ds-gallery": "node scripts/ds-gallery.mjs"
   },
   "dependencies": {
+    "abcjs": "^6.7.3",
     "lucide-react": "^0.263.1",
     "qrcode-generator": "^2.0.4",
     "react": "^18.2.0",

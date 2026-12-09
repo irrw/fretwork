@@ -32,7 +32,7 @@ export default defineConfig({
       workbox: {
         cleanupOutdatedCaches: true,
         navigateFallback: '/index.html',
-        globIgnores: ['og-image.png'],
+        globIgnores: ['og-image.png', 'retire-sw.js'],
       },
     }),
   ],

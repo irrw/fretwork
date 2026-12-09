@@ -1,0 +1,91 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--page:#14100D;--surface:#24201C;--ink:#F1EBE1;--muted:#B3A795;--mo:#C2B8A8;--rule:#3A3029;--board:#2F1E17;--fret:#6E675E;--nut:#7A7064;--inlay:#6C5F57;--brass:#D3A045;--onbrass:#14100D;--teal:#46AFA5;--accent:#F1EBE1;--onaccent:#14100D;--scrim:#00000099;--glow:rgba(211,160,69,.5);--V:#D07AB8;--IV:#6FA3E0}
+body.light{--page:#F6F1E7;--surface:#FFFFFF;--ink:#1C1714;--muted:#5F5447;--mo:#5F5447;--rule:#D9CFBF;--board:#EFE2CB;--fret:#B9B4AA;--nut:#D9CCB2;--inlay:#A99F8F;--brass:#8F6418;--onbrass:#FFF;--teal:#1F7F77;--accent:#1C1714;--onaccent:#FFF;--scrim:#1C171473;--glow:rgba(143,100,24,.4);--V:#A83F86;--IV:#2F6DB5}
+*{box-sizing:border-box;margin:0}
+body{background:#777;font-family:'IBM Plex Sans',sans-serif;padding:24px;display:flex;gap:24px;width:max-content}
+.frame{width:390px}
+.cap{font:500 15px/1.35 'IBM Plex Sans';color:#fff;margin-bottom:10px;height:62px}
+.cap b{font-weight:600}
+.phone{width:390px;height:780px;background:var(--page);color:var(--ink);position:relative;overflow:hidden;border-radius:28px;display:flex;flex-direction:column}
+.board{flex:1;overflow:hidden;position:relative}
+.bar{height:64px;border-top:1px solid var(--rule);display:flex;align-items:center;gap:6px;padding:0 12px;flex-shrink:0}
+.chip{height:44px;border:1px solid var(--rule);border-radius:999px;padding:0 14px;display:flex;align-items:center;gap:6px;font:500 14px 'IBM Plex Sans';color:var(--ink);white-space:nowrap;background:none;flex-shrink:0}
+.chip.tune{flex:1;min-width:0;justify-content:center;flex-shrink:1;padding:0 12px}
+.chip.tune span{overflow:hidden;text-overflow:ellipsis}
+.icon{width:44px;padding:0;justify-content:center}
+.tb{border-top:1px solid var(--rule);display:flex;align-items:center;gap:6px;padding:8px 12px;overflow:hidden;flex-shrink:0}
+.strip{border-top:1px solid var(--rule);display:flex;gap:6px;padding:8px 12px;overflow:hidden;flex-shrink:0}
+.sel{background:var(--accent);color:var(--onaccent);border-color:var(--accent)}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:14px 14px 0 0;padding:16px 16px 24px}
+.sheet h3{font:500 22px/1.2 Newsreader;margin-bottom:12px}
+.opt{display:flex;flex-direction:column;justify-content:center;min-height:56px;border-radius:10px;padding:8px 14px;margin-bottom:6px;border:1px solid var(--rule)}
+.opt.sub{min-height:48px;margin-left:20px}
+.opt .t{font:500 16px 'IBM Plex Sans'}.opt .d{font:400 13px 'IBM Plex Sans';color:var(--mo);margin-top:2px}
+.opt.sel .d{color:var(--onaccent);opacity:.85}
+.grp{font:500 14px 'IBM Plex Sans';color:var(--mo);margin:14px 0 8px}
+.play{width:48px;height:44px;border-radius:10px;background:var(--accent);color:var(--onaccent);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.bpm{font:600 18px 'IBM Plex Sans';text-align:center;line-height:1;min-width:34px}.bpm small{display:block;font:400 12px 'IBM Plex Sans';color:var(--muted);margin-top:2px}
+.pos{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.dots{display:flex;gap:5px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--rule)}.dots i.on{background:var(--brass)}
+.pos small{font:400 12px 'IBM Plex Sans';color:var(--muted);white-space:nowrap}
+.logo{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ink);flex-shrink:0;margin:0 4px}
+</style></head><body>
+<script>
+const NOTES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],STR=[7,2,9,4],ROOT=2,SC=[0,2,4,5,7,9,11].map(i=>(i+ROOT)%12);
+const ic={dn:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>',
+more:'<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+stop:'<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="1"/></svg>',
+play:'<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>',
+sl:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
+pb:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+lab:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>'};
+// lit: {"s:f": "now"|"next"|"ds"}; dsLine: [[s,f],[s,f]]
+function board(o={}){const W=390,COL=60,X0=110,ROW=48,OH=44;const lit=o.lit||{};let s=`<svg width="${W}" height="740" style="position:absolute;top:8px">`;
+s+=`<rect x="${X0-20}" y="${OH}" width="${COL*3+40}" height="720" fill="var(--board)"/><rect x="${X0-20}" y="${OH-3}" width="${COL*3+40}" height="6" fill="var(--nut)"/>`;
+for(let f=1;f<15;f++){const y=OH+f*ROW;s+=`<line x1="${X0-20}" x2="${X0+COL*3+20}" y1="${y}" y2="${y}" stroke="var(--fret)" stroke-width="2.5"/><text x="50" y="${y-ROW/2+5}" fill="var(--muted)" font-size="13" font-family="IBM Plex Sans" text-anchor="middle">${f}</text>`;
+if([3,5,7,10,12].includes(f)){const cy=y-ROW/2;s+=`<path d="M${X0+COL*1.5} ${cy-6}l6 6-6 6-6-6z" fill="var(--inlay)"/>`}}
+for(let i=0;i<4;i++)s+=`<line x1="${X0+i*COL}" x2="${X0+i*COL}" y1="${OH}" y2="740" stroke="var(--fret)" stroke-width="${1.5-i*0.2}"/>`;
+const pos=(i,f)=>[X0+i*COL,f===0?OH/2:OH+f*ROW-ROW/2];
+if(o.ds){const[[a,b],[c,d]]=o.ds.at;const[x1,y1]=pos(a,b),[x2,y2]=pos(c,d);s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--${o.ds.chord})" stroke-width="8" stroke-linecap="round"/>`}
+const draw=(i,f,top)=>{const n=(STR[i]+f)%12;const k=i+':'+f,L=lit[k];if(!!L!==top)return '';if(!SC.includes(n))return '';const[x,y]=pos(i,f),r=n===ROOT;let t='';
+let R=15,fill=r?'var(--brass)':'var(--surface)',st=r?'var(--brass)':'var(--teal)',tx=r?'var(--onbrass)':'var(--ink)';
+if(L==='now'){R=19;t+=`<circle cx="${x}" cy="${y}" r="30" fill="var(--glow)" opacity=".7"/><circle cx="${x}" cy="${y}" r="23" fill="none" stroke="var(--brass)" stroke-width="3"/>`}
+if(L==='next'){t+=`<circle cx="${x}" cy="${y}" r="21" fill="none" stroke="var(--brass)" stroke-width="2" stroke-dasharray="4 4"/>`}
+if(L==='ds'){R=19;const col=`var(--${o.ds.chord})`;t+=`<circle cx="${x}" cy="${y}" r="30" fill="${col}" opacity=".28"/><circle cx="${x}" cy="${y}" r="23" fill="none" stroke="${col}" stroke-width="3"/>`;fill=col;st=col;tx='#fff'}
+t+=`<circle cx="${x}" cy="${y}" r="${R}" fill="${fill}" stroke="${st}" stroke-width="2"/><text x="${x}" y="${y+5}" fill="${tx}" font-size="${L==='now'||L==='ds'?16:14}" font-weight="500" font-family="IBM Plex Sans" text-anchor="middle">${NOTES[n]}</text>`;return t};
+for(const top of [false,true])for(let i=0;i<4;i++)for(let f=0;f<15;f++)s+=draw(i,f,top);
+return s+'</svg>'}
+const bar=m=>`<div class="bar"><div class="logo"></div><button class="chip">D · Major</button><button class="chip">${ic.pb} ${m} ${ic.dn}</button><div style="flex:1"></div><button class="chip icon">${ic.lab}</button><button class="chip icon">${ic.more}</button></div>`;
+const dots=(n,txt)=>`<div class="pos"><div class="dots">${[0,1,2,3].map(i=>`<i class="${i===n?'on':''}"></i>`).join('')}</div><small>${txt}</small></div>`;
+const tbA=(playing,tune)=>`<div class="tb"><button class="chip tune"><span>${tune}</span></button><div class="play">${playing?ic.stop:ic.play}</div><button class="chip icon">−</button><div class="bpm">100<small>BPM</small></div><button class="chip icon">+</button><button class="chip icon">${ic.sl}</button></div>`;
+const tbClassic=(txt)=>`<div class="tb"><div class="play">${ic.stop}</div><button class="chip icon">−</button><div class="bpm">100<small>BPM</small></div><button class="chip icon">+</button><button class="chip">Tap</button>${dots(1,txt)}<button class="chip icon">${ic.sl}</button></div>`;
+const posline=`<div style="display:flex;justify-content:center;gap:10px;align-items:center;padding:6px 12px 0;border-top:1px solid var(--rule)">${dots(1,'A part · bar 2 of 8').replace('class="pos"','class="pos" style="flex:0;flex-direction:row;gap:10px"')}</div>`;
+const strip=`<div class="strip"><button class="chip">Scale</button><button class="chip sel">Soldier's Joy</button><button class="chip">Old Joe Clark</button><button class="chip">Turkey in the Straw</button></div>`;
+const tuneSheet=`<div class="scrim"></div><div class="sheet"><h3>Play</h3>
+<div class="opt"><span class="t">Scale loop</span><span class="d">The highlighted notes, in order</span></div>
+<div class="grp">Tunes</div>
+<div class="opt sel"><span class="t">Soldier's Joy</span><span class="d">D major · reel</span></div>
+<div class="opt"><span class="t">Old Joe Clark</span><span class="d">A Mixolydian · reel</span></div>
+<div class="opt"><span class="t">Turkey in the Straw</span><span class="d">G major · reel</span></div></div>`;
+const modeSheetC=`<div class="scrim"></div><div class="sheet"><h3>Mode</h3>
+<div class="opt"><span class="t">Explore</span><span class="d">The scale on the neck</span></div>
+<div class="opt"><span class="t">Double stops</span><span class="d">3rds and 6ths over the scale</span></div>
+<div class="grp">Playback</div>
+<div class="opt sub"><span class="t">Scale loop</span></div>
+<div class="opt sub sel"><span class="t">Soldier's Joy</span><span class="d">D major</span></div>
+<div class="opt sub"><span class="t">Old Joe Clark</span><span class="d">A Mixolydian</span></div>
+<div class="opt sub"><span class="t">Turkey in the Straw</span><span class="d">G major</span></div></div>`;
+const playLit={lit:{'1:4':'now','2:0':'next'}};
+const dsLit={lit:{'2:4':'ds','3:0':'ds'},ds:{at:[[2,4],[3,0]],chord:'V'}};
+const frames=[
+['<b>A (chosen).</b> One toolbar: tune chip first, then Play, then tempo. Now-playing note glows; the next note gets a dashed ring.',board(playLit),'',tbA(true,"Soldier's Joy"),bar('Playback'),''],
+['<b>A.</b> Tap the tune chip: one sheet, closes on pick. Scale loop is the first option. Tap tempo moves into settings.',board(),'',tbA(false,"Soldier's Joy"),bar('Playback'),tuneSheet],
+['<b>B.</b> A tune strip stacked on the transport (closest to the ask). One tap to switch, but it costs a row of neck.',board(playLit),strip,tbClassic('A part · bar 2'),bar('Playback'),''],
+['<b>C.</b> Tunes live in the Mode sheet under Playback. No new chrome, but the sheet grows with every tune.',board(),'',tbClassic("Soldier's Joy"),bar('Playback'),modeSheetC],
+['<b>Any option.</b> A double stop in the tune ([C♯ E] over the A chord) lights both notes in the V color with its line.',board(dsLit),'',tbA(true,"Soldier's Joy"),bar('Playback'),'']];
+document.body.className=location.hash==='#light'?'light':'';
+document.write(frames.map(([c,b,st,tb,br,ov])=>`<div class="frame"><div class="cap">${c}</div><div class="phone"><div class="board">${b}</div>${st}${tb}${br}${ov}</div></div>`).join(''));
+</script></body></html>

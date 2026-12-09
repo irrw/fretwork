@@ -1,9 +1,9 @@
 {
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/:path((?!sw\\.js$|retire-sw\\.js$).*)",
       "has": [{ "type": "host", "value": "fretwork-pi.vercel.app" }],
-      "destination": "https://fretwork.reyna.studio/:path*",
+      "destination": "https://fretwork.reyna.studio/:path",
       "permanent": false
     }
   ]

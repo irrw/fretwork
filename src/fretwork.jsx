@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, QrCode, Heart, Compass, Repeat, ChevronDown } from "lucide-react";
+import { Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, QrCode, Heart, Compass, ListMusic, ChevronDown } from "lucide-react";
 import { ShareSheet, InstallHint, arrivedFromQr, isStandalone } from "./share";
 import { FirstRun } from "./welcome";
 import { SupportModal, SUPPORT_LABEL } from "./support";
@@ -8,6 +8,8 @@ import { overlayColors, TYPE, RADIUS, SPACE, coachCard, textButton } from "./des
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, chordFills, CHORD_PRESET } from "./doubleStops";
 import { NOTES, SCALES, INSTRUMENTS, tuningStrings } from "./music";
+import { parseTune, fitToNeck, fingerTune, allPairs, doubleStopFor, transposeBy, transposeChord, positionLabel } from "./tunes";
+import { TUNES, tuneById } from "./tunes/index";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
 
 // ---------- Music data (notes, scales, instruments: see music.js) ----------
@@ -170,7 +172,69 @@ export default function Fretwork() {
     () => buildLoopSequence({ strings, frets: instrument.frets, activeBox, selectedStrings, inScaleMap, rootIdx }),
     [strings, instrument.frets, activeBox, selectedStrings, inScaleMap, rootIdx]
   );
-  const loop = useScaleLoop({ seq: loopSequence, saved: savedPrefs.loop ?? {} });
+  // Playback can also play a tune (see src/tunes.js). abcjs is loaded only
+  // once a tune is picked, so the app stays light for everyone else.
+  const [loopSource, setLoopSource] = useState(savedPrefs.loop?.settings?.source ?? "scale");
+  const [parsedTune, setParsedTune] = useState(null); // { id, tune } once read
+  const loopOnSaved = savedPrefs.loop?.on ?? false;
+  const [loopOnFlag, setLoopOnFlag] = useState(loopOnSaved);
+  useEffect(() => {
+    const entry = tuneById(loopSource);
+    if (!loopOnFlag || !entry || parsedTune?.id === entry.id) return;
+    let alive = true;
+    import("abcjs").then((m) => {
+      if (alive) setParsedTune({ id: entry.id, tune: parseTune(m.default ?? m, entry.abc) });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [loopSource, loopOnFlag, parsedTune]);
+  // The tune as played here: moved to the current key, fitted to this neck,
+  // and fingered (positions follow the fret box and selected strings).
+  const tuneData = useMemo(() => {
+    if (!parsedTune || parsedTune.id !== loopSource) return null;
+    const t = parsedTune.tune;
+    const shift = transposeBy(t.key.rootIdx, rootIdx);
+    const events = fitToNeck(t.events, strings, instrument.frets, shift).map((e) => ({ ...e, chord: transposeChord(e.chord, shift) }));
+    const pairs = allPairs({ strings, frets: instrument.frets, rootIdx, intervals: scale.intervals, instrumentKey });
+    const positions = fingerTune({ events, strings, frets: instrument.frets, activeBox, selectedStrings, pairs });
+    const lit = events.map((ev, i) => ({
+      keys: positions[i].map((p) => `${p.sIdx}:${p.fret}`),
+      ds: doubleStopFor(positions[i], ev.chord, { pairs, rootIdx, intervals: scale.intervals }),
+    }));
+    return { ...t, events, positions, lit };
+  }, [parsedTune, loopSource, rootIdx, strings, instrument.frets, scale, instrumentKey, activeBox, selectedStrings]);
+  const loop = useScaleLoop({ seq: loopSequence, tune: tuneData, saved: savedPrefs.loop ?? {} });
+  useEffect(() => setLoopOnFlag(loop.on), [loop.on]);
+  useEffect(() => setLoopSource(loop.settings.source), [loop.settings.source]);
+  // Picking a tune sets the key and scale to the tune's, and a tune heard for
+  // the first time starts at its written tempo.
+  const pendingTune = useRef(null);
+  const applyTune = (id, t) => {
+    setRoot(t.key.root);
+    setScaleName(t.key.scaleName);
+    if (loop.settings.tuneBpm[id] === undefined) loop.setBpm(t.bpm);
+  };
+  const pickSource = (id) => {
+    loop.setSource(id);
+    if (id === "scale") pendingTune.current = null;
+    else if (parsedTune?.id === id) applyTune(id, parsedTune.tune);
+    else pendingTune.current = id;
+  };
+  useEffect(() => {
+    if (!parsedTune || pendingTune.current !== parsedTune.id) return;
+    pendingTune.current = null;
+    applyTune(parsedTune.id, parsedTune.tune);
+  }, [parsedTune]);
+  const isTuneSource = loop.settings.source !== "scale";
+  const tuneEntry = tuneById(loop.settings.source);
+  // What lights up: the event sounding now, the next one, and a double stop.
+  const nowLit = loop.playing && tuneData && loop.tuneEvent >= 0 ? tuneData.lit[loop.tuneEvent] : null;
+  const nextLit = nowLit ? tuneData.lit[(loop.tuneEvent + 1) % tuneData.lit.length] : null;
+  const nowKeys = new Set(nowLit?.keys ?? []);
+  const nextKeys = new Set((nextLit?.keys ?? []).filter((k) => !nowKeys.has(k)));
+  const nowPairColor = nowLit?.ds ? (nowLit.ds.chordId ? c.chord[nowLit.ds.chordId] : c.dsLine) : null;
+  const isPlayingAt = (sIdx, fret) => (isTuneSource ? nowKeys.has(`${sIdx}:${fret}`) : loop.playingKey === `${sIdx}:${fret}`);
   // Tap a note on the neck to hear it, while the scale loop is on.
   const tapNote = (sIdx, fret) => loop.playNote(midiAt(strings[sIdx], fret), `${sIdx}:${fret}`);
 
@@ -610,6 +674,21 @@ export default function Fretwork() {
               </svg>
             )}
 
+            {/* Playback: the double stop sounding now, in its chord color */}
+            {nowLit?.ds && (
+              <svg width={gridW} height={totalH} style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none" }}>
+                <line
+                  x1={nowLit.ds.pair.a.s * COL_W + COL_W / 2}
+                  y1={rowCenter(nowLit.ds.pair.a.f)}
+                  x2={nowLit.ds.pair.b.s * COL_W + COL_W / 2}
+                  y2={rowCenter(nowLit.ds.pair.b.f)}
+                  stroke={nowPairColor}
+                  strokeWidth={7}
+                  strokeLinecap="round"
+                />
+              </svg>
+            )}
+
             {/* vertical string lines */}
             {strings.map((st, sIdx) => {
               // A short string (banjo's 5th) starts at its open-note position on
@@ -676,7 +755,9 @@ export default function Fretwork() {
                         fret={0}
                         isOpen
                         opacity={noteOpacity(sIdx, 0, true)}
-                        playing={loop.playingKey === `${sIdx}:0`}
+                        playing={isPlayingAt(sIdx, 0)}
+                        next={nextKeys.has(`${sIdx}:0`)}
+                        playColor={nowPairColor}
                         inScaleMap={inScaleMap}
                         labelMode={labelMode}
                         scale={scale}
@@ -771,7 +852,9 @@ export default function Fretwork() {
                             fret={fret}
                             isOpen={localFret === 0}
                             opacity={noteOpacity(sIdx, fret, false)}
-                            playing={loop.playingKey === `${sIdx}:${fret}`}
+                            playing={isPlayingAt(sIdx, fret)}
+                            next={nextKeys.has(`${sIdx}:${fret}`)}
+                            playColor={nowPairColor}
                             inScaleMap={inScaleMap}
                             labelMode={labelMode}
                             scale={scale}
@@ -810,8 +893,8 @@ export default function Fretwork() {
             left: 0,
             right: 0,
             zIndex: 6,
-            background: panel === "mode" ? oc.surface : c.panel,
-            borderTop: `1px solid ${panel === "mode" ? oc.rule : c.panelEdge}`,
+            background: panel === "mode" || panel === "tune" ? oc.surface : c.panel,
+            borderTop: `1px solid ${panel === "mode" || panel === "tune" ? oc.rule : c.panelEdge}`,
             // Grow to fit the content; scroll only if it can't fit above the bar.
             maxHeight: "calc(100dvh - 72px - env(safe-area-inset-top))",
             overflowY: "auto",
@@ -831,6 +914,17 @@ export default function Fretwork() {
                   loop.setOn(false);
                 } else if (m === "ds") setDsOn((v) => !v);
                 else loop.setOn((v) => !v);
+                setPanel(null);
+              }}
+            />
+          )}
+          {panel === "tune" && (
+            <PlaySheet
+              colors={oc}
+              source={loop.settings.source}
+              status={loop.playing && nowLit ? positionLabel(tuneData.events[loop.tuneEvent]) : null}
+              onPick={(id) => {
+                pickSource(id);
                 setPanel(null);
               }}
             />
@@ -1015,9 +1109,31 @@ export default function Fretwork() {
             </div>
           )}
 
-          {panel === "loop" && (
+          {panel === "loop" && isTuneSource && (
             <div>
-              <SectionLabel colors={c}>TIME SIGNATURE</SectionLabel>
+              <SectionLabel colors={c}>TEMPO</SectionLabel>
+              <button onClick={loop.tapTempo} style={pillStyle(false, c)}>Tap tempo</button>
+              <SectionLabel colors={c} top>OPTIONS</SectionLabel>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                <button onClick={() => loop.set({ click: !loop.settings.click })} style={pillStyle(loop.settings.click, c)}>Click</button>
+                <button onClick={() => loop.set({ countIn: !loop.settings.countIn })} style={pillStyle(loop.settings.countIn, c)}>1-bar count-in</button>
+                <button onClick={() => loop.set({ trainer: !loop.settings.trainer })} style={pillStyle(loop.settings.trainer, c)}>
+                  Speed trainer: +5 BPM every 2 times through
+                </button>
+              </div>
+              <div style={{ marginTop: 14, fontSize: 11, color: c.muted, fontFamily: "'IBM Plex Mono', monospace", lineHeight: 1.6 }}>
+                {tuneData
+                  ? `${tuneData.title}, in ${root} ${scaleName}. ${tuneData.totalBeats / tuneData.beatsPerBar} bars with repeats.` +
+                    (activeBox !== null || selectedStrings.length > 0 ? " Fingered inside your box where it fits." : " Make a fret box to play it up the neck.")
+                  : "Loading the tune…"}
+              </div>
+            </div>
+          )}
+          {panel === "loop" && !isTuneSource && (
+            <div>
+              <SectionLabel colors={c}>TEMPO</SectionLabel>
+              <button onClick={loop.tapTempo} style={pillStyle(false, c)}>Tap tempo</button>
+              <SectionLabel colors={c} top>TIME SIGNATURE</SectionLabel>
               <OptionGrid
                 options={TIME_SIGS}
                 current={TIME_SIGS.find((t) => t.beats === loop.settings.beatsPerBar)?.key}
@@ -1321,65 +1437,76 @@ export default function Fretwork() {
         </div>
       )}
 
-      {/* Scale loop transport (Experimental): only while the mode is on */}
+      {/* Playback toolbar (DESIGN.md tier 2), only while the mode is on.
+          Left to right (iván, Dec 2026): what plays (tune chip), Play, tempo,
+          settings. The Play button's ring steps on each beat. */}
       {loop.on && (
         <div
           style={{
             display: "flex",
             justifyContent: "center",
-            padding: "8px 12px",
-            borderTop: `1px solid ${c.panelEdge}`,
-            background: c.panel,
+            padding: `${SPACE.sm}px ${SPACE.md}px`,
+            borderTop: `1px solid ${oc.rule}`,
+            background: oc.page,
             position: "relative",
             zIndex: 6,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", maxWidth: 480 }}>
-            <button
-              onClick={() => (loop.playing ? loop.stop() : loop.start())}
-              disabled={!loop.playing && loopSequence.length === 0}
-              aria-label={loop.playing ? "Stop" : "Play"}
-              style={{ ...roundBtn(c, true), width: 40, height: 40, opacity: !loop.playing && loopSequence.length === 0 ? 0.4 : 1 }}
-            >
-              {loop.playing ? <Square size={16} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
-            </button>
-            <button onClick={() => loop.setBpm((b) => b - 5)} disabled={loop.settings.bpm <= BPM_MIN} aria-label="Slower" style={roundBtn(c)}>
-              <Minus size={14} />
-            </button>
-            <div style={{ textAlign: "center", minWidth: 36, fontFamily: "'IBM Plex Mono', monospace" }}>
-              <div style={{ fontSize: 17, fontWeight: 700, color: c.text, lineHeight: 1 }}>{loop.settings.bpm}</div>
-              <div style={{ fontSize: 9, color: c.muted, letterSpacing: "0.08em" }}>BPM</div>
+          {/* Below 360px the tune chip shows an icon only; the Play sheet names the tune. */}
+          <style>{`
+            .fw-tune-icon { display: none; }
+            @media (max-width: 359px) { .fw-tune-icon { display: block; } .fw-tune-label { display: none; } }
+          `}</style>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", maxWidth: 480 }}>
+            <BarChip colors={oc} active={panel === "tune"} onClick={() => togglePanel("tune")} shrink ariaLabel={`Play: ${tuneEntry?.title ?? "Scale loop"}. Change what plays`}>
+              <ListMusic size={16} className="fw-tune-icon" aria-hidden="true" />
+              <span className="fw-tune-label" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{tuneEntry?.title ?? "Scale"}</span>
+            </BarChip>
+            {(() => {
+              const ready = isTuneSource ? !!tuneData : loopSequence.length > 0;
+              const beat = loop.playing ? loop.beatNow : -1;
+              const counting = beat <= -2;
+              const b = counting ? -2 - beat : beat;
+              const ring = beat === -1 ? "none" : `0 0 0 ${b === 0 ? 3 : 2}px ${oc.page}, 0 0 0 ${b === 0 ? 6 : 4}px ${counting ? oc.teal : oc.brass}`;
+              return (
+                <button
+                  onClick={() => (loop.playing ? loop.stop() : loop.start())}
+                  disabled={!loop.playing && !ready}
+                  aria-label={loop.playing ? "Stop" : "Play"}
+                  style={{
+                    flexShrink: 0,
+                    width: 48,
+                    height: SPACE.tap,
+                    borderRadius: RADIUS.md,
+                    border: "none",
+                    background: oc.accent,
+                    color: oc["on-accent"],
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    opacity: !loop.playing && !ready ? 0.4 : 1,
+                    boxShadow: ring,
+                    cursor: "pointer",
+                  }}
+                >
+                  {loop.playing ? <Square size={16} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+                </button>
+              );
+            })()}
+            <BarChip colors={oc} icon onClick={() => loop.setBpm((b) => b - 5)} ariaLabel="Slower">
+              <Minus size={16} />
+            </BarChip>
+            <div style={{ textAlign: "center", minWidth: 36, flexShrink: 0 }}>
+              <div style={{ ...TYPE.label, fontSize: 18, fontWeight: 600, lineHeight: 1, color: oc.ink, fontFeatureSettings: '"tnum" 1' }}>{loop.settings.bpm}</div>
+              <div style={{ ...TYPE.caption, color: oc["ink-muted"], lineHeight: 1.2 }}>BPM</div>
             </div>
-            <button onClick={() => loop.setBpm((b) => b + 5)} disabled={loop.settings.bpm >= BPM_MAX} aria-label="Faster" style={roundBtn(c)}>
-              <Plus size={14} />
-            </button>
-            <button onClick={loop.tapTempo} aria-label="Tap tempo" style={{ ...pillStyle(false, c), padding: "6px 10px", fontSize: 12, flexShrink: 0 }}>
-              Tap
-            </button>
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, minWidth: 0 }}>
-              <div style={{ display: "flex", gap: 4 }}>
-                {Array.from({ length: loop.settings.beatsPerBar }).map((_, i) => {
-                  const counting = loop.beatNow <= -2;
-                  const lit = counting ? -2 - loop.beatNow === i : loop.beatNow === i;
-                  return (
-                    <div
-                      key={i}
-                      style={{ width: 7, height: 7, borderRadius: "50%", background: lit ? (counting ? c.toneBorder : c.root) : c.panelEdge }}
-                    />
-                  );
-                })}
-              </div>
-              <div style={{ fontSize: 9, color: c.muted, fontFamily: "'IBM Plex Mono', monospace", whiteSpace: "nowrap", overflow: "hidden", maxWidth: "100%" }}>
-                {loop.beatNow <= -2 ? "count-in" : loop.playing ? `loop ${loop.loopCount + 1}` : `${loopSequence.length} notes`}
-              </div>
-            </div>
-            <button
-              onClick={() => togglePanel("loop")}
-              aria-label="Scale loop settings"
-              style={{ ...roundBtn(c), borderColor: panel === "loop" ? c.root : c.panelEdge, color: panel === "loop" ? c.root : c.text }}
-            >
-              <SlidersHorizontal size={14} />
-            </button>
+            <BarChip colors={oc} icon onClick={() => loop.setBpm((b) => b + 5)} ariaLabel="Faster">
+              <Plus size={16} />
+            </BarChip>
+            <div style={{ flex: "1 0 0" }} />
+            <BarChip colors={oc} icon active={panel === "loop"} onClick={() => togglePanel("loop")} ariaLabel="Playback settings">
+              <SlidersHorizontal size={16} />
+            </BarChip>
           </div>
         </div>
       )}
@@ -1533,11 +1660,21 @@ function DoubleStopMark({ marking, x1, y1, x2, y2, color, dim }) {
   return <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeWidth={7} strokeLinecap="round" opacity={opacity} />;
 }
 
-function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, colors, activeBox, instrumentKey, chordRole = null, opacity = 1, playing = false }) {
-  // The note the scale loop is sounding right now pops and glows, even if faded.
+function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, colors, activeBox, instrumentKey, chordRole = null, opacity = 1, playing = false, next = false, playColor = null }) {
+  // The note Playback is sounding right now pops and glows, even if faded; in
+  // a double stop it fills with the pair's chord color (playColor). The next
+  // note of a tune gets a quiet dashed ring (DESIGN.md: the expected next choice).
+  const pairFill = playing && playColor;
   const fade = playing
-    ? { opacity: 1, transform: "scale(1.3)", boxShadow: `0 0 0 3px ${colors.root}, 0 0 16px 4px ${colors.glow}`, transition: "transform 0.05s ease" }
-    : { opacity, transition: "opacity 0.15s ease, transform 0.15s ease" };
+    ? {
+        opacity: 1,
+        transform: "scale(1.3)",
+        boxShadow: pairFill ? `0 0 0 3px ${playColor}, 0 0 16px 4px ${playColor}66` : `0 0 0 3px ${colors.root}, 0 0 16px 4px ${colors.glow}`,
+        transition: "transform 0.05s ease",
+      }
+    : next
+      ? { opacity: 1, outline: `2px dashed ${colors.root}`, outlineOffset: 3, transition: "opacity 0.15s ease, transform 0.15s ease" }
+      : { opacity, transition: "opacity 0.15s ease, transform 0.15s ease" };
   // A faded token sits on an opaque backing in the page color, so the string
   // line doesn't show through it — only the token itself fades.
   const backed = (token, radius) =>
@@ -1547,7 +1684,7 @@ function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, co
   const inScale = degreeIdx !== undefined;
 
   if (!inScale) {
-    if (!isOpen) return null;
+    if (!isOpen && !playing && !next) return null;
     return backed(
       <div
         style={{
@@ -1595,10 +1732,10 @@ function NoteCell({ note, fret, inScaleMap, labelMode, scale, isRoot, isOpen, co
         justifyContent: "center",
         fontFamily: "'IBM Plex Mono', monospace",
         fontSize: 11,
-        fontWeight: filled ? 700 : 500, // bold so the label reads against the fill
-        background: filled ? fillBg : colors.bg,
-        color: filled ? colors.rootText : colors.toneText,
-        border: filled ? "none" : `1.5px solid ${colors.toneBorder}`,
+        fontWeight: filled || pairFill ? 700 : 500, // bold so the label reads against the fill
+        background: pairFill ? playColor : filled ? fillBg : colors.bg,
+        color: pairFill || filled ? colors.rootText : colors.toneText,
+        border: pairFill || filled ? "none" : `1.5px solid ${colors.toneBorder}`,
         ...rootRing,
         ...fade,
       }}
@@ -1789,8 +1926,54 @@ function BarChip({ colors: oc, active, onClick, icon, shrink, ariaLabel, childre
 const MODES = [
   { key: "explore", label: "Explore", note: "The scale on the neck", Icon: Compass },
   { key: "ds", label: "Double stops", note: "3rds and 6ths over the scale", Icon: DoubleStopIcon },
-  { key: "loop", label: "Loop playback", short: "Loop", note: "Plays the highlighted notes in order", Icon: Repeat },
+  { key: "loop", label: "Playback", note: "Plays the scale or a tune, lighting each note", Icon: ListMusic },
 ];
+
+// Play sheet (DESIGN.md tier 3): what Playback plays. Scale loop first, then
+// the bundled tunes. One choice, closes on pick.
+function PlaySheet({ colors: oc, source, status, onPick }) {
+  const row = (id, label, note) => {
+    const sel = source === id;
+    return (
+      <button
+        key={id}
+        role="menuitemradio"
+        aria-checked={sel}
+        onClick={() => onPick(id)}
+        style={{
+          width: "100%",
+          minHeight: 56,
+          display: "flex",
+          alignItems: "center",
+          gap: SPACE.md,
+          textAlign: "left",
+          padding: `${SPACE.sm}px ${SPACE.md + 2}px`,
+          marginBottom: 6,
+          borderRadius: RADIUS.md,
+          border: `1px solid ${sel ? oc.accent : oc.rule}`,
+          background: sel ? oc.accent : "transparent",
+          color: sel ? oc["on-accent"] : oc.ink,
+          cursor: "pointer",
+        }}
+      >
+        <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+          <span style={{ ...TYPE.label, fontSize: 16 }}>{label}</span>
+          <span style={{ ...TYPE.body, fontSize: 13, lineHeight: 1.4, color: sel ? oc["on-accent"] : oc.secondary }}>{note}</span>
+        </span>
+        {sel && <Check size={18} aria-hidden="true" />}
+      </button>
+    );
+  };
+  return (
+    <div role="menu" aria-label="Play" style={{ color: oc.ink }}>
+      <h2 style={{ ...TYPE.title, margin: `0 0 ${status ? SPACE.xs : SPACE.md}px` }}>Play</h2>
+      {status && <p style={{ ...TYPE.body, fontSize: 14, color: oc.secondary, margin: `0 0 ${SPACE.md}px` }}>{status}</p>}
+      {row("scale", "Scale loop", "The highlighted notes, in order")}
+      <div style={{ ...TYPE.label, color: oc.secondary, margin: `${SPACE.md}px 0 ${SPACE.sm}px` }}>Tunes</div>
+      {TUNES.map((t) => row(t.id, t.title, t.note))}
+    </div>
+  );
+}
 
 // Names the current mode(s). Double stops and Loop can be on together; then the
 // chip shows both icons. Below 400px wide a mode's name hides (its toolbar
@@ -1812,7 +1995,7 @@ function ModeChip({ colors, dsOn, loopOn, active, onClick }) {
 }
 
 // Mode menu (DESIGN.md tier 3): Explore turns both modes off; Double stops and
-// Loop playback each toggle. Closes on any pick.
+// Playback each toggle. Closes on any pick.
 function ModeSheet({ colors: oc, dsOn, loopOn, onPick }) {
   const isOn = { explore: !dsOn && !loopOn, ds: dsOn, loop: loopOn };
   return (
