@@ -35,7 +35,11 @@ It builds on what has shipped:
 The mode is renamed **Playback**. What it plays is a choice inside the mode:
 
 - **Scale loop**: today's behavior, unchanged (the highlighted notes, in
-  order, over and over).
+  order, over and over). With no frets or strings selected it plays one
+  octave from the lowest root, each note at its lowest fret, so it stays in
+  open position (about frets 0–5). This is on purpose (iván, Dec 9 2026): it
+  does not follow double stops' "no box = whole neck" rule. Select a box to
+  loop higher up the neck.
 - **A tune**: one of the bundled presets. Later, tunes the player adds.
 
 The mode sheet keeps three rows (Explore, Double stops, Playback). The
