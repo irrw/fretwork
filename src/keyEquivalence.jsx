@@ -191,8 +191,18 @@ const PAIRS = [
 ];
 const isMinorish = (scaleName) => SCALES[scaleName].intervals.includes(3);
 
+// Tonic focus for the four scales with a relative partner: the same notes,
+// rooted on the other half of the pair. Null for modes and Blues.
+const RELATIVE = { "Major": ["Minor", 9], "Minor": ["Major", 3], "Major Pentatonic": ["Minor Pentatonic", 9], "Minor Pentatonic": ["Major Pentatonic", 3] };
+export function relativeOf(rootIdx, scaleName) {
+  const r = RELATIVE[scaleName];
+  return r ? { root: NOTES[(rootIdx + r[1]) % 12], rootIdx: (rootIdx + r[1]) % 12, scaleName: r[0] } : null;
+}
+
 export function RelativePairs({ oc, rootIdx, scaleName, onPick }) {
   const minor = isMinorish(scaleName);
+  const rel = relativeOf(rootIdx, scaleName);
+  const focus = [{ root: NOTES[rootIdx], rootIdx, scaleName }, rel].filter(Boolean).sort((a, b) => isMinorish(a.scaleName) - isMinorish(b.scaleName));
   const group = (title, list) => (
     <>
       <div style={sectionLabel(oc)}>{title}</div>
@@ -204,7 +214,8 @@ export function RelativePairs({ oc, rootIdx, scaleName, onPick }) {
           return (
             <button
               key={p.label}
-              onClick={() => onPick({ root: NOTES[r], scaleName })}
+              // Tapping the chip in play again flips the tonic focus.
+              onClick={() => (on && rel ? onPick(rel) : onPick({ root: NOTES[r], scaleName }))}
               aria-pressed={on}
               aria-label={`${p.label} major, ${p.minor} minor`}
               style={{ ...choiceChip(oc, on), padding: 0, gap: 3 }}
@@ -222,6 +233,21 @@ export function RelativePairs({ oc, rootIdx, scaleName, onPick }) {
     <div style={{ marginBottom: SPACE.sm }}>
       {group("Root, with its relative minor", PAIRS.slice(0, 7))}
       {group("Sharps and flats", PAIRS.slice(7))}
+      {rel && (
+        <>
+          <div style={sectionLabel(oc)}>Tonic</div>
+          <div role="radiogroup" aria-label="Tonic" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: SPACE.sm, marginBottom: SPACE.lg }}>
+            {focus.map((p) => {
+              const on = p.rootIdx === rootIdx;
+              return (
+                <button key={p.scaleName} role="radio" aria-checked={on} onClick={() => !on && onPick(p)} style={{ ...choiceChip(oc, on), padding: `0 ${SPACE.sm}px`, overflow: "hidden" }}>
+                  {p.root} {p.scaleName}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }
