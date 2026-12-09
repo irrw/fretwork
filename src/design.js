@@ -37,7 +37,8 @@ export const DESIGN_COLORS = {
 // color already resolved per DESIGN.md (ink-muted-overlay in dark mode).
 export function overlayColors(theme) {
   const t = DESIGN_COLORS[theme] ?? DESIGN_COLORS.dark;
-  return { ...t, secondary: t["ink-muted-overlay"] ?? t["ink-muted"] };
+  // scheme: lets native controls (checkboxes) match the theme.
+  return { ...t, secondary: t["ink-muted-overlay"] ?? t["ink-muted"], scheme: t === DESIGN_COLORS.light ? "light" : "dark" };
 }
 
 export const FONT_DISPLAY = "'Newsreader', Georgia, serif";
@@ -59,3 +60,53 @@ export const MOTION = {
   sheet: "200ms cubic-bezier(0.2, 0, 0, 1)",
   dialog: "280ms cubic-bezier(0.2, 0, 0, 1)",
 };
+
+// Tier 3 buttons, from DESIGN.md components. `oc` is overlayColors(theme).
+// One primary per surface; anything else is a text button.
+export function primaryButton(oc) {
+  return {
+    ...TYPE.label,
+    height: 44,
+    padding: `0 ${SPACE.lg}px`,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: SPACE.sm,
+    border: "none",
+    borderRadius: RADIUS.md,
+    background: oc.accent,
+    color: oc["on-accent"],
+    whiteSpace: "nowrap",
+    cursor: "pointer",
+  };
+}
+
+export function textButton(oc) {
+  return {
+    ...TYPE.label,
+    height: SPACE.tap,
+    padding: `0 ${SPACE.md}px`,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    border: "none",
+    background: "transparent",
+    color: oc.ink,
+    textDecoration: "underline",
+    textUnderlineOffset: 3,
+    cursor: "pointer",
+  };
+}
+
+// Coach marks and hints: a quiet card set off by the surface color and a rule
+// hairline. No shadow or glow (DESIGN.md, Elevation & Depth).
+export function coachCard(oc) {
+  return {
+    background: oc.surface,
+    color: oc.ink,
+    border: `1px solid ${oc.rule}`,
+    borderRadius: RADIUS.lg,
+    fontFamily: FONT_SANS,
+    colorScheme: oc.scheme,
+  };
+}

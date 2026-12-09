@@ -5,6 +5,7 @@ import qrcode from "qrcode-generator";
 import { X, Share2, Copy, Check } from "lucide-react";
 import { primaryButtonStyle } from "./buttons";
 import { shareOrigin } from "./shareOrigin";
+import { overlayColors, coachCard, primaryButton, textButton, TYPE, SPACE } from "./design";
 
 // The QR carries this marker so the app can tell a scanned arrival apart from
 // a normal visit, and offer the install hint only to those people.
@@ -229,7 +230,11 @@ function IosShareIcon({ color }) {
 
 // One-time card for people who scanned a QR and aren't in the installed app.
 // Anchored above the bottom bar, like the option panels.
-export function InstallHint({ colors: c, onDone }) {
+// One-time install hint (DESIGN.md tier 3 coach card): sits above the bottom
+// bar, no shadow. With a browser install prompt, Install is the one primary
+// action and Not now a text button; otherwise Got it is the only action.
+export function InstallHint({ theme, onDone }) {
+  const oc = overlayColors(theme);
   const prompt = useInstallPrompt();
   const ios = isIOS();
 
@@ -248,7 +253,7 @@ export function InstallHint({ colors: c, onDone }) {
   else if (ios)
     body = (
       <>
-        Tap <IosShareIcon color={c.text} /> <b>Share</b>, then <b>Add to Home Screen</b>, to use it like an app, even offline.
+        Tap <IosShareIcon color={oc.ink} /> <b>Share</b>, then <b>Add to Home Screen</b>, to use it like an app, even offline.
       </>
     );
   else body = <>Open your browser menu and choose <b>Install app</b> or <b>Add to Home screen</b>.</>;
@@ -256,8 +261,9 @@ export function InstallHint({ colors: c, onDone }) {
   return (
     <div
       role="dialog"
-      aria-label="Install Fretwork"
+      aria-labelledby="install-title"
       style={{
+        ...coachCard(oc),
         position: "absolute",
         bottom: "calc(100% + 10px)",
         left: 12,
@@ -265,37 +271,19 @@ export function InstallHint({ colors: c, onDone }) {
         maxWidth: 456,
         margin: "0 auto",
         zIndex: 7,
-        background: c.panel,
-        border: `1px solid ${c.panelEdge}`,
-        borderRadius: 14,
-        boxShadow: `0 0 20px 3px ${c.glow}`,
-        padding: "14px 14px 12px",
-        fontFamily: "'IBM Plex Sans', sans-serif",
+        padding: `${SPACE.lg}px ${SPACE.lg}px ${SPACE.sm}px`,
       }}
     >
-      <div style={{ fontSize: 14, fontWeight: 600, color: c.text, marginBottom: 6 }}>Install Fretwork</div>
-      <div style={{ fontSize: 13, color: c.text, lineHeight: 1.45, marginBottom: 12 }}>{body}</div>
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-        <button
-          onClick={onDone}
-          style={{
-            padding: "8px 14px",
-            borderRadius: 20,
-            border: `1px solid ${c.panelEdge}`,
-            background: "transparent",
-            color: c.text,
-            fontSize: 13,
-          }}
-        >
-          {prompt ? "Not now" : "Got it"}
-        </button>
-        {prompt && (
-          <button
-            onClick={install}
-            style={primaryButtonStyle(c)}
-          >
-            Install
-          </button>
+      <h2 id="install-title" style={{ ...TYPE.title, margin: `0 0 ${SPACE.sm}px` }}>Install Fretwork</h2>
+      <p style={{ ...TYPE.body, fontSize: 14, lineHeight: 1.5, margin: `0 0 ${SPACE.sm}px` }}>{body}</p>
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: SPACE.sm, paddingBottom: SPACE.sm }}>
+        {prompt ? (
+          <>
+            <button onClick={onDone} style={textButton(oc)}>Not now</button>
+            <button onClick={install} style={primaryButton(oc)}>Install</button>
+          </>
+        ) : (
+          <button onClick={onDone} style={{ ...textButton(oc), marginRight: -SPACE.md }}>Got it</button>
         )}
       </div>
     </div>
