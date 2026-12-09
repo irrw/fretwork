@@ -189,6 +189,14 @@ const PAIRS = [
   { major: 1, label: "Db", minor: "Bbm" }, { major: 3, label: "Eb", minor: "Cm" }, { major: 6, label: "F#", minor: "D#m" },
   { major: 8, label: "Ab", minor: "Fm" }, { major: 10, label: "Bb", minor: "Gm" },
 ];
+const HALF = (() => {
+  try {
+    const v = new URLSearchParams(window.location.search).get("half");
+    return ["pill", "line", "weight"].includes(v) ? v : "pill";
+  } catch {
+    return "pill";
+  }
+})();
 const isMinorish = (scaleName) => SCALES[scaleName].intervals.includes(3);
 
 // Tonic focus for the four scales with a relative partner: the same notes,
@@ -210,7 +218,16 @@ export function RelativePairs({ oc, rootIdx, scaleName, onPick }) {
         {list.map((p) => {
           const r = minor ? (p.major + 9) % 12 : p.major;
           const on = r === rootIdx;
-          const dim = { fontWeight: 400, opacity: on ? 0.8 : 1, color: on ? undefined : oc.secondary };
+          // The active half (the one a tap roots on) must read at a glance.
+          // ?half=pill (default): a filled pill behind it; ?half=line: an
+          // underline; ?half=weight: bold only (the first version).
+          const quiet = { fontWeight: 400, color: on ? oc["on-accent"] : oc.secondary, opacity: on ? 0.75 : 1 };
+          const loud =
+            HALF === "pill"
+              ? { fontWeight: 600, padding: "3px 9px", borderRadius: RADIUS.full, background: on ? oc["on-accent"] : oc.rule, color: oc.ink }
+              : HALF === "line"
+                ? { fontWeight: 600, textDecoration: "underline", textDecorationThickness: 2, textUnderlineOffset: 5 }
+                : { fontWeight: 600 };
           return (
             <button
               key={p.label}
@@ -218,11 +235,11 @@ export function RelativePairs({ oc, rootIdx, scaleName, onPick }) {
               onClick={() => (on && rel ? onPick(rel) : onPick({ root: NOTES[r], scaleName }))}
               aria-pressed={on}
               aria-label={`${p.label} major, ${p.minor} minor`}
-              style={{ ...choiceChip(oc, on), padding: 0, gap: 3 }}
+              style={{ ...choiceChip(oc, on), padding: 0, gap: HALF === "pill" ? 2 : 3 }}
             >
-              <span style={minor ? dim : undefined}>{p.label}</span>
-              <span style={{ ...dim, fontWeight: 400 }}>/</span>
-              <span style={minor ? undefined : dim}>{p.minor}</span>
+              <span style={minor ? quiet : loud}>{p.label}</span>
+              <span style={{ ...quiet }}>/</span>
+              <span style={minor ? loud : quiet}>{p.minor}</span>
             </button>
           );
         })}
