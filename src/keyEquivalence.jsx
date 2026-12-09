@@ -2,6 +2,8 @@
 // (DECISIONS.md "Key/scale note-equivalence surfacing"). Pick one with ?eq=
 //   caption: a passive line under the sheet title
 //   chips:   a "Same notes" row; tapping one moves the root, notes stay
+//   pairs:   Root chips name the major key and its relative minor ("C / Am"),
+//            grouped natural / accidental, from iván's Dec 9 screenshot
 //   reel:    a fifths-order reel of note collections replaces the Root grid,
 //            with "Start on" chips to pick the tonic inside the collection
 // No ?eq= keeps today's sheet. Throwaway until one option is chosen.
@@ -12,7 +14,7 @@ import { TYPE, SPACE, RADIUS, sectionLabel, choiceChip } from "./design";
 export const EQ_VARIANT = (() => {
   try {
     const v = new URLSearchParams(window.location.search).get("eq");
-    return ["caption", "chips", "reel"].includes(v) ? v : null;
+    return ["caption", "chips", "reel", "pairs"].includes(v) ? v : null;
   } catch {
     return null;
   }
@@ -173,6 +175,53 @@ export function FifthsReel({ oc, rootIdx, scaleName, scaleNames, onPick }) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// Option D: relative pairs on the Root chips. Each chip is one note collection
+// (major key / relative minor). A tap roots the scale on whichever half fits
+// its quality: minor-third scales take the minor root, the rest the major.
+const PAIRS = [
+  { major: 0, label: "C", minor: "Am" }, { major: 2, label: "D", minor: "Bm" }, { major: 4, label: "E", minor: "C#m" },
+  { major: 5, label: "F", minor: "Dm" }, { major: 7, label: "G", minor: "Em" }, { major: 9, label: "A", minor: "F#m" },
+  { major: 11, label: "B", minor: "G#m" },
+  { major: 1, label: "Db", minor: "Bbm" }, { major: 3, label: "Eb", minor: "Cm" }, { major: 6, label: "F#", minor: "D#m" },
+  { major: 8, label: "Ab", minor: "Fm" }, { major: 10, label: "Bb", minor: "Gm" },
+];
+const isMinorish = (scaleName) => SCALES[scaleName].intervals.includes(3);
+
+export function RelativePairs({ oc, rootIdx, scaleName, onPick }) {
+  const minor = isMinorish(scaleName);
+  const group = (title, list) => (
+    <>
+      <div style={sectionLabel(oc)}>{title}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: SPACE.sm, marginBottom: SPACE.lg }}>
+        {list.map((p) => {
+          const r = minor ? (p.major + 9) % 12 : p.major;
+          const on = r === rootIdx;
+          const dim = { fontWeight: 400, opacity: on ? 0.8 : 1, color: on ? undefined : oc.secondary };
+          return (
+            <button
+              key={p.label}
+              onClick={() => onPick({ root: NOTES[r], scaleName })}
+              aria-pressed={on}
+              aria-label={`${p.label} major, ${p.minor} minor`}
+              style={{ ...choiceChip(oc, on), padding: 0, gap: 3 }}
+            >
+              <span style={minor ? dim : undefined}>{p.label}</span>
+              <span style={{ ...dim, fontWeight: 400 }}>/</span>
+              <span style={minor ? undefined : dim}>{p.minor}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+  return (
+    <div style={{ marginBottom: SPACE.sm }}>
+      {group("Root, with its relative minor", PAIRS.slice(0, 7))}
+      {group("Sharps and flats", PAIRS.slice(7))}
     </div>
   );
 }

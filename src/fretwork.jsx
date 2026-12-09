@@ -8,7 +8,7 @@ import { overlayColors, TYPE, RADIUS, SPACE, coachCard, textButton, sectionLabel
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, chordFills, CHORD_PRESET } from "./doubleStops";
 import { NOTES, SCALES, INSTRUMENTS, tuningStrings } from "./music";
-import { EQ_VARIANT, EquivCaption, EquivChips, FifthsReel } from "./keyEquivalence";
+import { EQ_VARIANT, EquivCaption, EquivChips, FifthsReel, RelativePairs } from "./keyEquivalence";
 import { parseTune, fitToNeck, fingerTune, allPairs, doubleStopFor, transposeBy, transposeChord, positionLabel } from "./tunes";
 import { TUNES, tuneById } from "./tunes/index";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
@@ -949,8 +949,9 @@ export default function Fretwork() {
               {EQ_VARIANT === "reel" && (
                 <FifthsReel oc={oc} rootIdx={rootIdx} scaleName={scaleName} scaleNames={visibleScaleNames} onPick={pickSameNotes} />
               )}
-              {EQ_VARIANT !== "reel" && <div style={sectionLabel(oc)}>Root</div>}
-              {EQ_VARIANT !== "reel" && <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: SPACE.sm, marginBottom: SPACE.xl }}>
+              {EQ_VARIANT === "pairs" && <RelativePairs oc={oc} rootIdx={rootIdx} scaleName={scaleName} onPick={pickSameNotes} />}
+              {!["reel", "pairs"].includes(EQ_VARIANT) && <div style={sectionLabel(oc)}>Root</div>}
+              {!["reel", "pairs"].includes(EQ_VARIANT) && <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: SPACE.sm, marginBottom: SPACE.xl }}>
                 {NOTES.map((n) => (
                   <button
                     key={n}
