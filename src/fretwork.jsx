@@ -8,6 +8,7 @@ import { overlayColors, TYPE, RADIUS, SPACE, coachCard, textButton, sectionLabel
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, chordFills, CHORD_PRESET } from "./doubleStops";
 import { NOTES, SCALES, INSTRUMENTS, tuningStrings } from "./music";
+import { EQ_VARIANT, EquivCaption, EquivChips, FifthsReel } from "./keyEquivalence";
 import { parseTune, fitToNeck, fingerTune, allPairs, doubleStopFor, transposeBy, transposeChord, positionLabel } from "./tunes";
 import { TUNES, tuneById } from "./tunes/index";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
@@ -421,6 +422,12 @@ export default function Fretwork() {
   const restoreScale = (name) => {
     setHiddenScales((prev) => prev.filter((n) => n !== name));
   };
+  // Key/scale equivalence prototypes: move the root, keep the notes.
+  const pickSameNotes = (p) => {
+    setRoot(p.root);
+    setScaleName(p.scaleName);
+  };
+
   const previewTap = (name) => {
     restoreScale(name);
     setScaleEditMode(true);
@@ -935,8 +942,15 @@ export default function Fretwork() {
               <h2 style={{ ...TYPE.title, margin: `0 0 ${SPACE.lg}px` }}>
                 {root} {scaleName}
               </h2>
-              <div style={sectionLabel(oc)}>Root</div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: SPACE.sm, marginBottom: SPACE.xl }}>
+              {EQ_VARIANT === "caption" && <EquivCaption oc={oc} rootIdx={rootIdx} scaleName={scaleName} scaleNames={visibleScaleNames} />}
+              {EQ_VARIANT === "chips" && (
+                <EquivChips oc={oc} rootIdx={rootIdx} scaleName={scaleName} scaleNames={visibleScaleNames} onPick={pickSameNotes} />
+              )}
+              {EQ_VARIANT === "reel" && (
+                <FifthsReel oc={oc} rootIdx={rootIdx} scaleName={scaleName} scaleNames={visibleScaleNames} onPick={pickSameNotes} />
+              )}
+              {EQ_VARIANT !== "reel" && <div style={sectionLabel(oc)}>Root</div>}
+              {EQ_VARIANT !== "reel" && <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: SPACE.sm, marginBottom: SPACE.xl }}>
                 {NOTES.map((n) => (
                   <button
                     key={n}
@@ -947,7 +961,7 @@ export default function Fretwork() {
                     {n}
                   </button>
                 ))}
-              </div>
+              </div>}
 
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: SPACE.xs }}>
                 <span style={{ ...sectionLabel(oc), margin: 0 }}>{scaleEditMode ? "Scales: tap to hide" : "Scales"}</span>
