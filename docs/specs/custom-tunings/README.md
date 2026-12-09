@@ -1,6 +1,6 @@
 # Custom tunings (spec)
 
-Status: **spec only, not built.** Entry method and edit flow decided by iván on Dec 7 2026. Requested by iván on Dec 7 2026: players
+Status: **spec only, not built.** Entry method and edit flow decided by iván on Dec 7 2026; range and starting tuning on Dec 9. No open questions. Requested by iván on Dec 7 2026: players
 have asked to make their own tunings. A **+** button at the end of the tuning
 chips opens a form; the saved tuning shows as another chip. This spec
 supersedes the "Custom tunings (idea)" notes in DECISIONS.md and answers the
@@ -45,12 +45,12 @@ building. The sheet grows to fit; on short phones it scrolls.
 - Columns read left to right, low to high, matching the strings on the neck.
   Each column: a + button, the note, a − button, how far it has moved
   ("−2", "+1"), and the string number ("6 low" … "1 high").
-- The form **starts from the selected tuning**. Each tap moves the string one
+- The form **starts from the selected tuning** (decided, iván, Dec 9 2026). Each tap moves the string one
   semitone and keeps its real pitch, so stepping the low E of Standard down
   two gives D2, not "some D". This is how the octave question in
   DECISIONS.md gets answered: the player never types an octave, and Playback
   sounds right.
-- Range per string: up to 7 semitones down and 5 up from that string's
+- Range per string (decided, iván, Dec 9 2026): up to 7 semitones down and 5 up from that string's
   pitch in the instrument's first built-in tuning (Standard on guitar). The button at the limit is
   disabled with a muted style. That covers the common alternate and
   down-tuned setups without letting a string go somewhere it can't.
@@ -174,7 +174,5 @@ mode (not chosen); banjo.
 
 ## Open questions
 
-1. Is 7 down / 5 up the right stepper range, or should it be wider for
-   baritone setups?
-2. Should the form start from the selected tuning (recommended) or always
-   from the instrument's standard?
+None. iván settled the last two on Dec 9 2026: the stepper range stays at
+7 semitones down and 5 up, and the form starts from the selected tuning.
