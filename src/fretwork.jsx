@@ -1,9 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, QrCode, Heart, Compass, ListMusic, ChevronDown } from "lucide-react";
+import { Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, QrCode, Heart, Compass, ListMusic, ChevronDown, ChevronRight } from "lucide-react";
 import { ShareSheet, InstallHint, arrivedFromQr, isStandalone } from "./share";
 import { FirstRun } from "./welcome";
 import { SupportModal, SUPPORT_LABEL } from "./support";
-import { primaryButtonStyle } from "./buttons";
 import { overlayColors, TYPE, RADIUS, SPACE, coachCard, textButton, sectionLabel, choiceChip } from "./design";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, chordFills, CHORD_PRESET } from "./doubleStops";
@@ -893,8 +892,8 @@ export default function Fretwork() {
             left: 0,
             right: 0,
             zIndex: 6,
-            background: panel === "mode" || panel === "tune" || panel === "key" || panel === "labels" ? oc.surface : c.panel,
-            borderTop: `1px solid ${panel === "mode" || panel === "tune" || panel === "key" || panel === "labels" ? oc.rule : c.panelEdge}`,
+            background: panel && panel !== "loop" ? oc.surface : c.panel,
+            borderTop: `1px solid ${panel && panel !== "loop" ? oc.rule : c.panelEdge}`,
             // Grow to fit the content; scroll only if it can't fit above the bar.
             maxHeight: "calc(100dvh - 72px - env(safe-area-inset-top))",
             overflowY: "auto",
@@ -1082,134 +1081,84 @@ export default function Fretwork() {
           )}
 
           {panel === "more" && (
-            <div>
-              <div
-                style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: 11,
-                  letterSpacing: "0.08em",
-                  color: c.muted,
-                  marginBottom: 8,
-                }}
-              >
-                INSTRUMENT
-              </div>
-              <OptionGrid
+            <div style={{ color: oc.ink }}>
+              {/* ••• sheet (DESIGN.md tier 3): session settings, then two quiet
+                  rows for Share and support. No primary button: nothing here is
+                  the one thing to do. */}
+              <h2 style={{ ...TYPE.title, margin: `0 0 ${SPACE.lg}px` }}>Settings</h2>
+              <div style={sectionLabel(oc)}>Instrument</div>
+              <ChipRow
+                colors={oc}
                 options={Object.keys(INSTRUMENTS).map((k) => ({ key: k, label: INSTRUMENTS[k].label }))}
                 current={instrumentKey}
                 onSelect={(k) => setInstrumentKey(k)}
-                colors={c}
               />
-
-              <div
-                style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: 11,
-                  letterSpacing: "0.08em",
-                  color: c.muted,
-                  margin: "14px 0 8px",
-                }}
-              >
-                TUNING
-              </div>
-              <OptionGrid
+              <div style={sectionLabel(oc)}>Tuning</div>
+              <ChipRow
+                colors={oc}
                 options={tuningNames.map((t) => ({ key: t, label: t }))}
                 current={tuningName}
                 onSelect={(t) => setTuningName(t)}
-                colors={c}
               />
-
-              <div
-                style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: 11,
-                  letterSpacing: "0.08em",
-                  color: c.muted,
-                  margin: "14px 0 8px",
-                }}
-              >
-                THEME
-              </div>
-              <OptionGrid
+              <div style={sectionLabel(oc)}>Theme</div>
+              <ChipRow
+                colors={oc}
                 options={[{ key: "dark", label: "Dark" }, { key: "light", label: "Light" }]}
                 current={theme}
                 onSelect={(t) => setTheme(t)}
-                colors={c}
               />
-
-              <div
-                style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: 11,
-                  letterSpacing: "0.08em",
-                  color: c.muted,
-                  margin: "14px 0 8px",
-                }}
-              >
-                EXPERIMENTAL
+              <div style={sectionLabel(oc)}>Experimental</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, marginBottom: SPACE.sm }}>
+                <button
+                  onClick={() => setLabelMode((m) => (m === "finger" ? "note" : "finger"))}
+                  aria-pressed={labelMode === "finger"}
+                  style={choiceChip(oc, labelMode === "finger")}
+                >
+                  <Fingerprint size={16} aria-hidden="true" />
+                  Finger position labels (beta)
+                </button>
               </div>
-              <button
-                onClick={() => setLabelMode((m) => (m === "finger" ? "note" : "finger"))}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "8px 14px",
-                  borderRadius: 20,
-                  border: `1px solid ${labelMode === "finger" ? c.root : c.panelEdge}`,
-                  background: labelMode === "finger" ? "rgba(201,151,59,0.12)" : "transparent",
-                  color: labelMode === "finger" ? c.root : c.text,
-                  fontSize: 13,
-                  fontFamily: "'IBM Plex Sans', sans-serif",
-                }}
-              >
-                <Fingerprint size={14} />
-                Finger position labels (beta)
-              </button>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-                <span style={{ fontSize: 13, color: c.muted }}>Double-stop mark</span>
+              <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.lg }}>
+                <span style={{ ...TYPE.label, fontWeight: 400, color: oc.secondary, marginRight: SPACE.xs }}>Double-stop mark</span>
                 {["bar", "capsule"].map((m) => (
-                  <button key={m} onClick={() => setDsMarking(m)} style={pillStyle(m === dsMarking, c)}>
+                  <button key={m} onClick={() => setDsMarking(m)} aria-pressed={m === dsMarking} style={choiceChip(oc, m === dsMarking)}>
                     {m === "bar" ? "Bar" : "Capsule"}
                   </button>
                 ))}
               </div>
-
-              <div
-                style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: 11,
-                  letterSpacing: "0.08em",
-                  color: c.muted,
-                  margin: "14px 0 8px",
-                }}
-              >
-                SHARE & SUPPORT
-              </div>
-              {/* One row: Share (QR), then the wider support button, which opens the
-                  donation links in a modal. */}
-              <div style={{ display: "flex", gap: 8 }}>
-                <button
-                  onClick={() => {
-                    setPanel(null);
-                    setShareOpen(true);
-                  }}
-                  aria-label="Share Fretwork"
-                  style={{ ...primaryButtonStyle(c), ...rowBtn }}
-                >
-                  <QrCode size={14} />
-                  Share
-                </button>
-                <button
-                  onClick={() => {
-                    setPanel(null);
-                    setSupportOpen(true);
-                  }}
-                  style={{ ...primaryButtonStyle(c), ...rowBtn, flex: "2 1 0" }}
-                >
-                  <Heart size={14} />
-                  {SUPPORT_LABEL}
-                </button>
+              <div style={{ borderTop: `1px solid ${oc.rule}` }}>
+                {[
+                  { key: "share", Icon: QrCode, label: "Share Fretwork", onClick: () => setShareOpen(true) },
+                  { key: "support", Icon: Heart, label: SUPPORT_LABEL, onClick: () => setSupportOpen(true) },
+                ].map(({ key, Icon, label, onClick }) => (
+                  <button
+                    key={key}
+                    onClick={() => {
+                      setPanel(null);
+                      onClick();
+                    }}
+                    style={{
+                      ...TYPE.label,
+                      fontSize: 16,
+                      width: "100%",
+                      minHeight: 52,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: SPACE.md,
+                      padding: 0,
+                      border: "none",
+                      borderBottom: `1px solid ${oc.rule}`,
+                      background: "transparent",
+                      color: oc.ink,
+                      textAlign: "left",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                    <span style={{ flex: 1 }}>{label}</span>
+                    <ChevronRight size={18} aria-hidden="true" color={oc.secondary} />
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -1683,6 +1632,18 @@ function OnboardingTip({ fret, title, text, colors: oc, checked, onCheck, onDism
   );
 }
 
+function ChipRow({ options, current, onSelect, colors: oc }) {
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, marginBottom: SPACE.lg }}>
+      {options.map((o) => (
+        <button key={o.key} onClick={() => onSelect(o.key)} aria-pressed={o.key === current} style={choiceChip(oc, o.key === current)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function OptionGrid({ options, current, onSelect, colors }) {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -1731,9 +1692,6 @@ registerSW({
     setInterval(check, 60 * 60 * 1000);
   },
 });
-
-// Equal-width button in the ••• sheet's Share & Support row.
-const rowBtn = { flex: "1 1 0", minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 8px" };
 
 // Section heading inside an option panel.
 function SectionLabel({ children, colors, top }) {
