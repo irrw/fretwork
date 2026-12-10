@@ -893,8 +893,8 @@ export default function Fretwork() {
             left: 0,
             right: 0,
             zIndex: 6,
-            background: panel === "mode" || panel === "tune" || panel === "key" ? oc.surface : c.panel,
-            borderTop: `1px solid ${panel === "mode" || panel === "tune" || panel === "key" ? oc.rule : c.panelEdge}`,
+            background: panel === "mode" || panel === "tune" || panel === "key" || panel === "labels" ? oc.surface : c.panel,
+            borderTop: `1px solid ${panel === "mode" || panel === "tune" || panel === "key" || panel === "labels" ? oc.rule : c.panelEdge}`,
             // Grow to fit the content; scroll only if it can't fit above the bar.
             maxHeight: "calc(100dvh - 72px - env(safe-area-inset-top))",
             overflowY: "auto",
@@ -1071,52 +1071,14 @@ export default function Fretwork() {
           )}
 
           {panel === "labels" && (
-            <div>
-              <div
-                style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: 11,
-                  letterSpacing: "0.08em",
-                  color: c.muted,
-                  marginBottom: 8,
-                }}
-              >
-                LABELS
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                {PRIMARY_LABEL_MODES.map((m) => {
-                  const Icon = m.icon;
-                  const isActive = m.key === labelMode;
-                  return (
-                    <button
-                      key={m.key}
-                      onClick={() => {
-                        setLabelMode(m.key);
-                        setPanel(null);
-                      }}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 10,
-                        width: "100%",
-                        padding: "10px 14px",
-                        borderRadius: 10,
-                        border: `1px solid ${isActive ? c.root : c.panelEdge}`,
-                        background: isActive ? "rgba(201,151,59,0.12)" : "transparent",
-                        color: isActive ? c.root : c.text,
-                        fontSize: 14,
-                        fontFamily: "'IBM Plex Sans', sans-serif",
-                        textAlign: "left",
-                      }}
-                    >
-                      <Icon size={16} />
-                      <span style={{ flex: 1 }}>{m.label}</span>
-                      {isActive && <Check size={16} />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <LabelsSheet
+              colors={oc}
+              current={labelMode}
+              onPick={(k) => {
+                setLabelMode(k);
+                setPanel(null);
+              }}
+            />
           )}
 
           {panel === "more" && (
@@ -1903,6 +1865,52 @@ function ModeChip({ colors, dsOn, loopOn, active, onClick }) {
 
 // Mode menu (DESIGN.md tier 3): Explore turns both modes off; Double stops and
 // Playback each toggle. Closes on any pick.
+// Labels sheet (DESIGN.md tier 3): same row pattern as the Mode sheet, so the
+// two pickers in the bottom bar read as one family.
+const LABEL_NOTES = { note: "Letter names, like C, E, G", degree: "Steps from the root, like 1, 3, 5" };
+function LabelsSheet({ colors: oc, current, onPick }) {
+  return (
+    <div role="menu" aria-label="Labels" style={{ color: oc.ink }}>
+      <h2 style={{ ...TYPE.title, margin: `0 0 ${SPACE.md}px` }}>Labels</h2>
+      {PRIMARY_LABEL_MODES.map(({ key, label, icon: Icon }) => {
+        const sel = key === current;
+        return (
+          <button
+            key={key}
+            role="menuitemradio"
+            aria-checked={sel}
+            onClick={() => onPick(key)}
+            style={{
+              width: "100%",
+              minHeight: 56,
+              display: "flex",
+              alignItems: "center",
+              gap: SPACE.md,
+              textAlign: "left",
+              padding: `${SPACE.sm}px ${SPACE.md + 2}px`,
+              marginBottom: 6,
+              borderRadius: RADIUS.md,
+              border: `1px solid ${sel ? oc.accent : oc.rule}`,
+              background: sel ? oc.accent : "transparent",
+              color: sel ? oc["on-accent"] : oc.ink,
+              cursor: "pointer",
+            }}
+          >
+            <Icon size={18} aria-hidden="true" />
+            <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+              <span style={{ ...TYPE.label, fontSize: 16 }}>{label}</span>
+              <span style={{ ...TYPE.body, fontSize: 13, lineHeight: 1.4, color: sel ? oc["on-accent"] : oc.secondary }}>
+                {LABEL_NOTES[key]}
+              </span>
+            </span>
+            {sel && <Check size={18} aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function ModeSheet({ colors: oc, dsOn, loopOn, onPick }) {
   const isOn = { explore: !dsOn && !loopOn, ds: dsOn, loop: loopOn };
   return (
