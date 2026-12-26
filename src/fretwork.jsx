@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, QrCode, Heart, Compass, ListMusic, ChevronDown } from "lucide-react";
+import { Pencil, Check, Minus, Plus, Fingerprint, MoreHorizontal, Music2, Ruler, Play, Square, SlidersHorizontal, QrCode, Heart, Compass, ListMusic, ChevronDown, X, FilePlus } from "lucide-react";
 import { ShareSheet, InstallHint, arrivedFromQr, isStandalone } from "./share";
 import { FirstRun } from "./welcome";
 import { SupportModal, SUPPORT_LABEL } from "./support";
@@ -9,7 +9,8 @@ import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, 
 import { computeDoubleStops, buildChords, chordFills, CHORD_PRESET } from "./doubleStops";
 import { NOTES, SCALES, INSTRUMENTS, tuningStrings } from "./music";
 import { parseTune, fitToNeck, fingerTune, allPairs, doubleStopFor, transposeBy, transposeChord, positionLabel } from "./tunes";
-import { TUNES, tuneById } from "./tunes/index";
+import { TUNES } from "./tunes/index";
+import { readAbcFile, mergeTunes, loadUserTunes, saveUserTunes, addedMessage, MAX_FILE_BYTES } from "./userTunes";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
 
 // ---------- Music data (notes, scales, instruments: see music.js) ----------
@@ -175,6 +176,10 @@ export default function Fretwork() {
   // Playback can also play a tune (see src/tunes.js). abcjs is loaded only
   // once a tune is picked, so the app stays light for everyone else.
   const [loopSource, setLoopSource] = useState(savedPrefs.loop?.settings?.source ?? "scale");
+  // Tunes the player added from .abc files (src/userTunes.js), kept in browser storage.
+  const [userTunes, setUserTunes] = useState(() => loadUserTunes(typeof localStorage === "undefined" ? null : localStorage));
+  const [addNote, setAddNote] = useState(null); // what the last file pick did, shown in the Play sheet
+  const tuneById = (id) => TUNES.find((t) => t.id === id) ?? userTunes.find((t) => t.id === id) ?? null;
   const [parsedTune, setParsedTune] = useState(null); // { id, tune } once read
   const loopOnSaved = savedPrefs.loop?.on ?? false;
   const [loopOnFlag, setLoopOnFlag] = useState(loopOnSaved);
@@ -226,6 +231,37 @@ export default function Fretwork() {
     pendingTune.current = null;
     applyTune(parsedTune.id, parsedTune.tune);
   }, [parsedTune]);
+  // Add tunes from a picked .abc file. Every tune in it that reads is added
+  // (a file can hold several); the first new one is picked to play.
+  const addTuneFile = async (file) => {
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      setAddNote(`${file.name} is too big to be a tune file.`);
+      return;
+    }
+    try {
+      const [text, m] = await Promise.all([file.text(), import("abcjs")]);
+      const { tunes, skipped } = readAbcFile(m.default ?? m, text);
+      const { list, fresh } = mergeTunes(userTunes, tunes);
+      if (fresh.length > 0 && !saveUserTunes(localStorage, list)) {
+        setAddNote("Couldn't save the tune: this browser's storage is full or turned off.");
+        return;
+      }
+      setUserTunes(list);
+      setAddNote(addedMessage({ fresh, duplicates: tunes.length - fresh.length, skipped, fileName: file.name }));
+      const first = fresh[0] ?? tunes[0];
+      if (first) pickSource(first.id);
+    } catch {
+      setAddNote(`Couldn't open ${file.name}.`);
+    }
+  };
+  const removeTune = (id) => {
+    const list = userTunes.filter((t) => t.id !== id);
+    saveUserTunes(localStorage, list);
+    setUserTunes(list);
+    setAddNote(null);
+    if (loop.settings.source === id) pickSource("scale");
+  };
   const isTuneSource = loop.settings.source !== "scale";
   const tuneEntry = tuneById(loop.settings.source);
   // What lights up: the event sounding now, the next one, and a double stop.
@@ -921,6 +957,10 @@ export default function Fretwork() {
           {panel === "tune" && (
             <PlaySheet
               colors={oc}
+              userTunes={userTunes}
+              note={addNote}
+              onAddFile={addTuneFile}
+              onRemove={removeTune}
               source={loop.settings.source}
               status={loop.playing && nowLit ? positionLabel(tuneData.events[loop.tuneEvent]) : null}
               onPick={(id) => {
@@ -1799,47 +1839,108 @@ const MODES = [
 ];
 
 // Play sheet (DESIGN.md tier 3): what Playback plays. Scale loop first, then
-// the bundled tunes. One choice, closes on pick.
-function PlaySheet({ colors: oc, source, status, onPick }) {
-  const row = (id, label, note) => {
+// the bundled tunes, then the player's own (added from .abc files, each with a
+// remove button). One choice, closes on pick. "Add a tune" opens the phone's
+// file picker; it takes any file (phones grey out .abc if the picker filters
+// by type) and the app checks what's inside.
+function PlaySheet({ colors: oc, source, status, userTunes, note, onAddFile, onRemove, onPick }) {
+  const fileRef = useRef(null);
+  const row = (id, label, sub, removable) => {
     const sel = source === id;
     return (
-      <button
-        key={id}
-        role="menuitemradio"
-        aria-checked={sel}
-        onClick={() => onPick(id)}
-        style={{
-          width: "100%",
-          minHeight: 56,
-          display: "flex",
-          alignItems: "center",
-          gap: SPACE.md,
-          textAlign: "left",
-          padding: `${SPACE.sm}px ${SPACE.md + 2}px`,
-          marginBottom: 6,
-          borderRadius: RADIUS.md,
-          border: `1px solid ${sel ? oc.accent : oc.rule}`,
-          background: sel ? oc.accent : "transparent",
-          color: sel ? oc["on-accent"] : oc.ink,
-          cursor: "pointer",
-        }}
-      >
-        <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-          <span style={{ ...TYPE.label, fontSize: 16 }}>{label}</span>
-          <span style={{ ...TYPE.body, fontSize: 13, lineHeight: 1.4, color: sel ? oc["on-accent"] : oc.secondary }}>{note}</span>
-        </span>
-        {sel && <Check size={18} aria-hidden="true" />}
-      </button>
+      <div key={id} style={{ display: "flex", alignItems: "stretch", gap: 6, marginBottom: 6 }}>
+        <button
+          role="menuitemradio"
+          aria-checked={sel}
+          onClick={() => onPick(id)}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 56,
+            display: "flex",
+            alignItems: "center",
+            gap: SPACE.md,
+            textAlign: "left",
+            padding: `${SPACE.sm}px ${SPACE.md + 2}px`,
+            borderRadius: RADIUS.md,
+            border: `1px solid ${sel ? oc.accent : oc.rule}`,
+            background: sel ? oc.accent : "transparent",
+            color: sel ? oc["on-accent"] : oc.ink,
+            cursor: "pointer",
+          }}
+        >
+          <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+            <span style={{ ...TYPE.label, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+            <span style={{ ...TYPE.body, fontSize: 13, lineHeight: 1.4, color: sel ? oc["on-accent"] : oc.secondary }}>{sub}</span>
+          </span>
+          {sel && <Check size={18} aria-hidden="true" />}
+        </button>
+        {removable && (
+          <button
+            onClick={() => onRemove(id)}
+            aria-label={`Remove ${label}`}
+            style={{
+              flexShrink: 0,
+              width: SPACE.tap,
+              borderRadius: RADIUS.md,
+              border: `1px solid ${oc.rule}`,
+              background: "transparent",
+              color: oc.ink,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+            }}
+          >
+            <X size={18} />
+          </button>
+        )}
+      </div>
     );
   };
+  const groupLabel = (text) => <div style={{ ...TYPE.label, color: oc.secondary, margin: `${SPACE.md}px 0 ${SPACE.sm}px` }}>{text}</div>;
   return (
     <div role="menu" aria-label="Play" style={{ color: oc.ink }}>
       <h2 style={{ ...TYPE.title, margin: `0 0 ${status ? SPACE.xs : SPACE.md}px` }}>Play</h2>
       {status && <p style={{ ...TYPE.body, fontSize: 14, color: oc.secondary, margin: `0 0 ${SPACE.md}px` }}>{status}</p>}
       {row("scale", "Scale loop", "The highlighted notes, in order")}
-      <div style={{ ...TYPE.label, color: oc.secondary, margin: `${SPACE.md}px 0 ${SPACE.sm}px` }}>Tunes</div>
+      {groupLabel("Tunes")}
       {TUNES.map((t) => row(t.id, t.title, t.note))}
+      {userTunes.length > 0 && groupLabel("Your tunes")}
+      {userTunes.map((t) => row(t.id, t.title, t.note, true))}
+      <input
+        ref={fileRef}
+        type="file"
+        hidden
+        onChange={(e) => {
+          onAddFile(e.target.files?.[0]);
+          e.target.value = ""; // so picking the same file again still fires
+        }}
+      />
+      <button
+        onClick={() => fileRef.current?.click()}
+        style={{
+          ...TYPE.label,
+          marginTop: SPACE.sm,
+          minHeight: SPACE.tap,
+          display: "flex",
+          alignItems: "center",
+          gap: SPACE.sm,
+          padding: `0 ${SPACE.sm}px`,
+          border: "none",
+          background: "transparent",
+          color: oc.ink,
+          cursor: "pointer",
+        }}
+      >
+        <FilePlus size={18} aria-hidden="true" />
+        Add a tune from an .abc file
+      </button>
+      {note && (
+        <p role="status" style={{ ...TYPE.body, fontSize: 14, color: oc.secondary, margin: `${SPACE.xs}px 0 0` }}>
+          {note}
+        </p>
+      )}
     </div>
   );
 }

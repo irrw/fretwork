@@ -192,10 +192,42 @@ on mandolin, fiddle and guitar. The files are in [`src/tunes/`](../../../src/tun
   was; the PWA still precaches the chunk, so tunes play offline.
 - User-added tunes later get the full ABC standard for free.
 
+## Your own tunes (built Dec 26 2026)
+
+iván's flow: download an .abc file from another app, tap add in Fretwork,
+browse to the file, and Fretwork keeps its own copy. Code:
+`src/userTunes.js` (tests in `src/userTunes.test.js`).
+
+- **Where**: an "Add a tune from an .abc file" text button at the bottom of
+  the Play sheet opens the phone's file picker.
+- **Any file can be picked.** The input has no type filter: phones grey out
+  `.abc` files when a picker filters by type, because they don't know the
+  extension. Fretwork checks what's inside instead.
+- **Where the copy lives**: a web app can't keep a folder of its own on the
+  phone, so each tune's ABC text is saved in the browser's storage
+  (`localStorage`, key `fretwork.tunes.v1`). It survives reloads, works
+  offline, stays on this device, and goes away if the browser's site data is
+  cleared. Files over 256 KB are refused.
+- **A file can hold several tunes** (one per `X:` line, sharing any header
+  above the first). Every tune that abcjs reads and that has a `K:` line and
+  notes is added, up to 50 per file; the rest are counted and the message
+  says so ("Added 2 tunes from fiddle.abc. Skipped 1 that couldn't be read.").
+  The same tune added twice is kept once.
+- **After adding**, the first new tune is picked (key, scale and written
+  tempo applied, as for a bundled tune) and the sheet stays open to show the
+  message. The tune lists under **Your tunes** with its key and rhythm, and
+  a 44px × to remove it. Removing the tune that's playing switches back to
+  Scale loop. The file itself is untouched.
+- **Range**: a tune that doesn't fit the instrument is shifted by octaves
+  and stray notes are folded, the same as the bundled tunes.
+- Not yet: renaming a tune, pasting ABC text, "Open with Fretwork" from
+  another app (needs the PWA file-handling or share-target APIs, which iOS
+  doesn't offer), and syncing tunes between devices.
+
 ## Out of scope for this side quest
 
-- Adding your own tunes (paste ABC, import a file). Planned next; the Play
-  sheet's last row is reserved for it.
+- Pasting ABC text, and opening a file into Fretwork from another app
+  ("Open with" / share). See **Your own tunes** below for what's built.
 - "Wait for me" (playback pauses until the player plays the right note, as
   piano apps do). Needs microphone pitch detection.
 - Sheet music or tab rendering. The neck is the display.
