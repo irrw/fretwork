@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import abcjs from "abcjs";
 import { INSTRUMENTS, SCALES, tuningStrings } from "./music.js";
+import { resolveTuning, stringsFromMidis, stringMidis } from "./customTunings.js";
 import { parseTune, fitToNeck, fingerTune, allPairs, doubleStopFor, chordIdFor, transposeBy, neckRange, positionLabel } from "./tunes.js";
 
 const read = (id) => fs.readFileSync(new URL(`./tunes/${id}.abc`, import.meta.url), "utf8");
@@ -65,10 +66,18 @@ test("transposing takes the nearest way", () => {
   assert.equal(transposeBy(7, 2), -5);
 });
 
-for (const instrumentKey of Object.keys(INSTRUMENTS)) {
-  test(`${instrumentKey}: every tune fits the neck and every note gets a place`, () => {
+// Each instrument's first tuning, plus a custom tuning (every string stepped
+// down two semitones) to check tunes fit tunings the player makes.
+const lowered = (inst) => {
+  const first = tuningStrings(inst, Object.keys(inst.tunings)[0]);
+  return [{ id: "c-x", name: "Lowered", strings: stringsFromMidis(stringMidis(first).map((m) => m - 2), first) }];
+};
+for (const instrumentKey of Object.keys(INSTRUMENTS)) for (const custom of [false, true]) {
+  test(`${instrumentKey}${custom ? " (custom tuning)" : ""}: every tune fits the neck and every note gets a place`, () => {
     const inst = INSTRUMENTS[instrumentKey];
-    const strings = tuningStrings(inst, Object.keys(inst.tunings)[0]);
+    const strings = custom
+      ? resolveTuning(inst, lowered(inst), "Lowered")
+      : tuningStrings(inst, Object.keys(inst.tunings)[0]);
     const { lo, hi } = neckRange(strings, inst.frets);
     for (const id of TUNES) {
       const t = parseTune(abcjs, read(id));

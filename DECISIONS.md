@@ -27,7 +27,7 @@ The ranked view of everything open below. Details for each item live in **Follow
 5. **Neck length past 15 frets**: per-instrument fret-count research, then a pagination design. Also unblocks banjo's 22-fret neck.
 6. **Share via QR code**: small, and it directly serves the word-of-mouth distribution model. See **Share the app with a QR code**.
 7. **First-run welcome and instrument picker** (built, Dec 2026, on top of the QR share PR): replaces the mandolin-for-everyone default now that there are four instruments. See **First-run welcome and instrument picker**.
-8. **Custom tunings** (iván, Dec 7 2026, spec only): a + chip at the end of the Tuning row opens a form with one stepper per string that keeps real pitch, so octaves never need typing. Spec and mockups: [docs/specs/custom-tunings/](docs/specs/custom-tunings/README.md).
+8. **Custom tunings** (iván, Dec 2026; built Dec 26): a + chip at the end of the Tuning row opens a form with one stepper per string that keeps real pitch, so octaves never need typing. Tap your own selected tuning to edit or delete it. Spec, mockups and as-built notes: [docs/specs/custom-tunings/](docs/specs/custom-tunings/README.md).
 
 **Later** (ideas that need a design pass, or wait on usage):
 
@@ -67,7 +67,7 @@ The ranked view of everything open below. Details for each item live in **Follow
 
 ## Persistence
 
-Settings (instrument, tuning, root, scale, label mode, theme, hidden-scale list, double stops on/off and interval, chord chips, the onboarding tooltip's don't-show-again flag, the install hint's `installHintSeen`, and the first-run `onboarded` flag) persist via `localStorage` under a single versioned key (`fretwork.prefs.v1`). All reads/writes are try/catch-wrapped and fail silently — `localStorage` is unavailable inside the Claude.ai artifact sandbox this was prototyped in, so persistence simply no-ops there; it activates for real once deployed to actual static hosting.
+Settings (instrument, tuning, root, scale, label mode, theme, hidden-scale list, double stops on/off and interval, chord chips, the onboarding tooltip's don't-show-again flag, the install hint's `installHintSeen`, the first-run `onboarded` flag, and custom tunings per instrument in `customTunings` with the `tuningEditTipSeen` flag) persist via `localStorage` under a single versioned key (`fretwork.prefs.v1`). All reads/writes are try/catch-wrapped and fail silently — `localStorage` is unavailable inside the Claude.ai artifact sandbox this was prototyped in, so persistence simply no-ops there; it activates for real once deployed to actual static hosting.
 
 ## Distribution & business context
 
