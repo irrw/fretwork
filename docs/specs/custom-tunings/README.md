@@ -1,6 +1,6 @@
 # Custom tunings (spec)
 
-Status: **spec only, not built.** Entry method and edit flow decided by iván on Dec 7 2026; range and starting tuning on Dec 9. No open questions. Requested by iván on Dec 7 2026: players
+Status: **built** (Dec 26 2026; see "As built" at the end). Entry method and edit flow decided by iván on Dec 7 2026; range and starting tuning on Dec 9. No open questions. Requested by iván on Dec 7 2026: players
 have asked to make their own tunings. A **+** button at the end of the tuning
 chips opens a form; the saved tuning shows as another chip. This spec
 supersedes the "Custom tunings (idea)" notes in DECISIONS.md and answers the
@@ -176,3 +176,31 @@ mode (not chosen); banjo.
 
 None. iván settled the last two on Dec 9 2026: the stepper range stays at
 7 semitones down and 5 up, and the form starts from the selected tuning.
+
+## As built (Dec 26 2026)
+
+Code: `src/customTunings.js` (pure data: stepping, limits, names, duplicate
+and name checks, saved-data cleanup), `src/tuningForm.jsx` (the form), and
+the Tuning row and handlers in `src/fretwork.jsx`. Tests:
+`src/customTunings.test.js`, plus a custom-tuning case for every instrument
+in `src/tunes.test.js`. Built on the ••• sheet rebuild (#49), so the chips
+are its `choiceChip`s.
+
+Where the build differs from the text above:
+
+- **Stepper range** is 7 below the lowest and 5 above the highest pitch each
+  string has across the instrument's built-in tunings. For guitar that is
+  Drop D's D2 at the bottom rather than Standard's E2. Without it, ukulele's
+  Baritone (D3 G3 B3 E4, an octave and more below Standard's high G) would
+  start the form outside its own range.
+- **Undo** is an inline line under the Tuning row ("Deleted Open C6 ·
+  Undo"), shown for 6 seconds, instead of a floating toast. It stays inside
+  the sheet, so nothing stacks over it (DESIGN.md: one overlay at a time).
+- Tuning selection is still saved by name (`tuningName`); renaming the
+  selected tuning updates it. The `id` keeps edits and Undo pointing at the
+  right entry.
+- The "Tap your tuning again" hint goes away the first time a custom tuning
+  is opened for editing (`tuningEditTipSeen` in prefs).
+
+![Built, light](built/custom-tunings-built-light.png)
+![Built, dark](built/custom-tunings-built-dark.png)

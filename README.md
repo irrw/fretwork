@@ -5,7 +5,7 @@ A mobile-first scale and fingering visualizer for mandolin, guitar, ukulele, and
 ## Features
 
 - Clean, minimal UI focused on the fretboard itself
-- Four instruments with common tunings each, including 5-string banjo with its short 5th (drone) string
+- Four instruments with common tunings each, including 5-string banjo with its short 5th (drone) string, plus your own: the + chip in the ••• sheet's Tuning row steps each string up or down from the current tuning
 - Responsive fretboard scaling (fills available vertical space on tall/desktop viewports, and shrinks to fit narrow windows such as iPad Split View)
 - Customizable scale list (hide/show modes, preview unavailable scales)
 - Box position selection (two-tap anchoring for full width control; a fret-0 button lets a box include the open strings)

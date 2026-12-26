@@ -6,7 +6,9 @@ import { SupportModal, SUPPORT_LABEL } from "./support";
 import { overlayColors, TYPE, RADIUS, SPACE, coachCard, textButton, sectionLabel, choiceChip } from "./design";
 import { useScaleLoop, buildLoopSequence, midiAt, midiName, TIME_SIGS, SUBDIVS, DIRECTIONS, BPM_MIN, BPM_MAX } from "./scaleLoop";
 import { computeDoubleStops, buildChords, chordFills, CHORD_PRESET } from "./doubleStops";
-import { NOTES, SCALES, INSTRUMENTS, tuningStrings } from "./music";
+import { NOTES, SCALES, INSTRUMENTS } from "./music";
+import { allTunings, resolveTuning, sanitizeCustoms, newId, MAX_CUSTOM } from "./customTunings";
+import { TuningForm } from "./tuningForm";
 import { parseTune, fitToNeck, fingerTune, allPairs, doubleStopFor, transposeBy, transposeChord, positionLabel } from "./tunes";
 import { TUNES, tuneById } from "./tunes/index";
 import logoMarkUrl from "./assets/icons/fretwork-icon/fretwork-mark.svg";
@@ -109,6 +111,12 @@ export default function Fretwork() {
   const [savedPrefs] = useState(() => getSavedPrefs());
   const [instrumentKey, setInstrumentKey] = useState(savedPrefs.instrumentKey ?? "mandolin");
   const [tuningName, setTuningName] = useState(savedPrefs.tuningName ?? null);
+  // Custom tunings, per instrument (docs/specs/custom-tunings/). The form
+  // replaces the ••• sheet's content while open: null | { editingId? }.
+  const [customTunings, setCustomTunings] = useState(() => sanitizeCustoms(INSTRUMENTS, savedPrefs.customTunings));
+  const [tuningForm, setTuningForm] = useState(null);
+  const [tuningEditTipSeen, setTuningEditTipSeen] = useState(savedPrefs.tuningEditTipSeen ?? false);
+  const [deletedTuning, setDeletedTuning] = useState(null); // { instrumentKey, tuning, index, wasActive } while Undo is offered
   const [root, setRoot] = useState(savedPrefs.root ?? "C");
   const [scaleName, setScaleName] = useState(savedPrefs.scaleName ?? "Major");
   const [labelMode, setLabelMode] = useState(savedPrefs.labelMode ?? "note"); // note | degree | finger
@@ -155,8 +163,9 @@ export default function Fretwork() {
   const c = THEMES[theme];
   const oc = overlayColors(theme); // DESIGN.md tokens, for surfaces rebuilt to it
   const instrument = INSTRUMENTS[instrumentKey];
-  const tuningNames = Object.keys(instrument.tunings);
-  const strings = useMemo(() => tuningStrings(instrument, tuningName), [instrument, tuningName]);
+  const customs = customTunings[instrumentKey] ?? [];
+  const tunings = useMemo(() => allTunings(instrument, customs), [instrument, customs]);
+  const strings = useMemo(() => resolveTuning(instrument, customs, tuningName), [instrument, customs, tuningName]);
   const scale = SCALES[scaleName];
   const rootIdx = NOTES.indexOf(root);
 
@@ -240,9 +249,21 @@ export default function Fretwork() {
   // Only reset tuning if the current value isn't valid for this instrument —
   // preserves a restored saved tuning instead of overwriting it on every mount.
   useEffect(() => {
-    const validTunings = Object.keys(INSTRUMENTS[instrumentKey].tunings);
+    const validTunings = allTunings(INSTRUMENTS[instrumentKey], customTunings[instrumentKey] ?? []).map((t) => t.name);
     setTuningName((prev) => (validTunings.includes(prev) ? prev : validTunings[0]));
-  }, [instrumentKey]);
+  }, [instrumentKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The tuning form only lives inside the ••• sheet.
+  useEffect(() => {
+    if (panel !== "more") setTuningForm(null);
+  }, [panel, instrumentKey]);
+
+  // Undo after deleting a custom tuning is offered for 6 seconds.
+  useEffect(() => {
+    if (!deletedTuning) return;
+    const t = setTimeout(() => setDeletedTuning(null), 6000);
+    return () => clearTimeout(t);
+  }, [deletedTuning]);
 
   useEffect(() => {
     setActiveBox(null);
@@ -268,6 +289,8 @@ export default function Fretwork() {
         JSON.stringify({
           instrumentKey,
           tuningName,
+          customTunings,
+          tuningEditTipSeen,
           root,
           scaleName,
           labelMode,
@@ -286,7 +309,7 @@ export default function Fretwork() {
     } catch {
       // ignore — e.g. running inside the Claude artifact sandbox
     }
-  }, [instrumentKey, tuningName, root, scaleName, labelMode, theme, hiddenScales, dsOn, dsInterval, dsChords, dsMarking, dontShowFretTip, installHintSeen, onboarded, loop.on, loop.settings]);
+  }, [instrumentKey, tuningName, customTunings, tuningEditTipSeen, root, scaleName, labelMode, theme, hiddenScales, dsOn, dsInterval, dsChords, dsMarking, dontShowFretTip, installHintSeen, onboarded, loop.on, loop.settings]);
 
   // Scale the fretboard up to fill available vertical space on tall (desktop) viewports.
   // Floored at 1x so phones keep their scroll-based layout, except when the neck is
@@ -411,6 +434,46 @@ export default function Fretwork() {
   };
 
   const togglePanel = (name) => setPanel((p) => (p === name ? null : name));
+
+  // ---- Custom tunings (docs/specs/custom-tunings/) ----
+  const setCustoms = (fn) => setCustomTunings((all) => ({ ...all, [instrumentKey]: fn(all[instrumentKey] ?? []) }));
+  const editingTuning = tuningForm?.editingId ? customs.find((t) => t.id === tuningForm.editingId) : null;
+  const saveTuning = ({ name, strings: st }) => {
+    if (editingTuning) {
+      setCustoms((list) => list.map((t) => (t.id === editingTuning.id ? { ...t, name, strings: st } : t)));
+      if (tuningName === editingTuning.name) setTuningName(name);
+    } else {
+      setCustoms((list) => [...list, { id: newId(), name, strings: st }]);
+      setTuningName(name);
+    }
+    setDeletedTuning(null);
+    setTuningForm(null);
+  };
+  const deleteTuning = () => {
+    const index = customs.findIndex((t) => t.id === editingTuning.id);
+    const wasActive = tuningName === editingTuning.name;
+    setCustoms((list) => list.filter((t) => t.id !== editingTuning.id));
+    if (wasActive) setTuningName(Object.keys(instrument.tunings)[0]);
+    setDeletedTuning({ instrumentKey, tuning: editingTuning, index, wasActive });
+    setTuningForm(null);
+  };
+  const undoDelete = () => {
+    const d = deletedTuning;
+    setCustomTunings((all) => {
+      const list = [...(all[d.instrumentKey] ?? [])];
+      list.splice(d.index, 0, d.tuning);
+      return { ...all, [d.instrumentKey]: list };
+    });
+    if (d.wasActive && d.instrumentKey === instrumentKey) setTuningName(d.tuning.name);
+    setDeletedTuning(null);
+  };
+  const tapTuning = (t) => {
+    // A custom tuning that's already selected opens for editing.
+    if (t.custom && t.name === tuningName) {
+      setTuningForm({ editingId: t.id });
+      setTuningEditTipSeen(true);
+    } else setTuningName(t.name);
+  };
   const visibleScaleNames = Object.keys(SCALES).filter((s) => !hiddenScales.includes(s));
 
   const hideScale = (name) => {
@@ -1080,7 +1143,25 @@ export default function Fretwork() {
             />
           )}
 
-          {panel === "more" && (
+          {panel === "more" && tuningForm && (
+            <TuningForm
+              key={tuningForm.editingId ?? "new"}
+              colors={oc}
+              instrument={instrument}
+              customs={customs}
+              start={editingTuning ?? { name: tunings.find((t) => t.name === tuningName)?.name ?? tunings[0].name, strings }}
+              editing={editingTuning}
+              onBack={() => setTuningForm(null)}
+              onSave={saveTuning}
+              onUse={(name) => {
+                setTuningName(name);
+                setTuningForm(null);
+              }}
+              onDelete={deleteTuning}
+            />
+          )}
+
+          {panel === "more" && !tuningForm && (
             <div style={{ color: oc.ink }}>
               {/* ••• sheet (DESIGN.md tier 3): session settings, then two quiet
                   rows for Share and support. No primary button: nothing here is
@@ -1094,12 +1175,45 @@ export default function Fretwork() {
                 onSelect={(k) => setInstrumentKey(k)}
               />
               <div style={sectionLabel(oc)}>Tuning</div>
-              <ChipRow
-                colors={oc}
-                options={tuningNames.map((t) => ({ key: t, label: t }))}
-                current={tuningName}
-                onSelect={(t) => setTuningName(t)}
-              />
+              <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
+                {tunings.map((t) => (
+                  <button
+                    key={t.id ?? t.name}
+                    onClick={() => tapTuning(t)}
+                    aria-pressed={t.name === tuningName}
+                    aria-label={t.custom && t.name === tuningName ? `${t.name}, selected. Tap to edit` : undefined}
+                    style={choiceChip(oc, t.name === tuningName)}
+                  >
+                    {t.name}
+                  </button>
+                ))}
+                {customs.length < MAX_CUSTOM && (
+                  <button
+                    onClick={() => setTuningForm({})}
+                    aria-label="Add a tuning"
+                    style={{ ...choiceChip(oc, false), width: SPACE.tap, padding: 0 }}
+                  >
+                    <Plus size={18} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              {deletedTuning && deletedTuning.instrumentKey === instrumentKey ? (
+                <div role="status" style={{ ...TYPE.label, fontWeight: 400, display: "flex", alignItems: "center", marginTop: SPACE.xs, color: oc.secondary }}>
+                  <span style={{ flex: 1 }}>Deleted {deletedTuning.tuning.name}</span>
+                  <button onClick={undoDelete} style={{ ...textButton(oc), marginRight: -SPACE.md }}>
+                    Undo
+                  </button>
+                </div>
+              ) : customs.length >= MAX_CUSTOM ? (
+                <div style={{ ...TYPE.caption, color: oc.secondary, marginTop: SPACE.sm }}>
+                  You have {MAX_CUSTOM} tunings of your own. Delete one to add another.
+                </div>
+              ) : customs.length > 0 && !tuningEditTipSeen ? (
+                <div style={{ ...TYPE.caption, color: oc.secondary, marginTop: SPACE.sm }}>
+                  Tap your tuning again to edit or delete it.
+                </div>
+              ) : null}
+              <div style={{ height: SPACE.lg }} />
               <div style={sectionLabel(oc)}>Theme</div>
               <ChipRow
                 colors={oc}
